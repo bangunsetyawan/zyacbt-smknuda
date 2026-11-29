@@ -750,7 +750,7 @@
 				$jml_soal = isset($tes->total_soal) ? (int)$tes->total_soal : 0;
 				$search_text = strtolower(trim($tes->tes_nama . ' ' . (!empty($tes->tes_detail) ? $tes->tes_detail : '')));
 			?>
-				<div class="cbt-test-card <?php echo $cat_class; ?> <?php echo ($tes->status_type === 'upcoming') ? 'is-upcoming' : ''; ?>" data-category="<?php echo $data_cat; ?>" data-search="<?php echo htmlspecialchars($search_text, ENT_QUOTES, 'UTF-8'); ?>">
+				<div class="cbt-test-card <?php echo $cat_class; ?> <?php echo ($tes->status_type === 'upcoming' || $tes->status_type === 'locked_pg') ? 'is-upcoming' : ''; ?>" data-category="<?php echo $data_cat; ?>" data-search="<?php echo htmlspecialchars($search_text, ENT_QUOTES, 'UTF-8'); ?>">
 					<div class="cbt-test-card-badges">
 						<span class="cbt-type-badge <?php echo $badge_class; ?>">
 							<i class="fa <?php echo $cat_icon; ?>"></i>
@@ -765,6 +765,10 @@
 						<?php }elseif($tes->status_type === 'ongoing'){ ?>
 							<span class="cbt-status-pill cbt-status-ongoing">
 								<i class="fa fa-clock-o"></i> Sedang Berlangsung
+							</span>
+						<?php }elseif($tes->status_type === 'locked_pg'){ ?>
+							<span class="cbt-status-pill cbt-status-upcoming">
+								<i class="fa fa-lock"></i> Selesaikan PG Dulu
 							</span>
 						<?php }elseif($tes->status_type === 'upcoming'){ ?>
 							<span class="cbt-status-pill cbt-status-upcoming">
@@ -830,7 +834,7 @@
 							</a>
 						<?php } ?>
 					<?php }else{ ?>
-						<?php if($tes->status_type === 'upcoming'){ ?>
+						<?php if($tes->status_type === 'upcoming' || $tes->status_type === 'locked_pg'){ ?>
 							<div class="cbt-btn-locked cbt-btn-locked-upcoming">
 								<i class="fa fa-lock" style="font-size: 18px;"></i>
 								<span><?php echo htmlspecialchars($tes->action_text, ENT_QUOTES, 'UTF-8'); ?></span>

@@ -68,27 +68,8 @@ class Tes_dashboard extends Tes_Controller {
 		if($query_daftar->num_rows()>0){
 			$now_dt = new DateTime();
 			foreach($query_daftar->result() as $temp){
-				$query_topik_set = $this->cbt_tes_topik_set_model->get_by_kolom('tset_tes_id', $temp->tes_id);
-				if($query_topik_set->num_rows() > 0){
-					$total_soal = 0;
-					$has_pg = false;
-					$has_essay = false;
-					foreach($query_topik_set->result() as $tset){
-						$total_soal += (int)$tset->tset_jumlah;
-						if((int)$tset->tset_tipe === 1){
-							$has_pg = true;
-						}elseif((int)$tset->tset_tipe === 2 || (int)$tset->tset_tipe === 3){
-							$has_essay = true;
-						}else{
-							// tset_tipe == 0 (Semua tipe) -> cek dari nama tes
-							if(preg_match('/\b(esai|essay|uraian)\b/i', $temp->tes_nama)){
-								$has_essay = true;
-							}else{
-								$has_pg = true;
-							}
-						}
-					}
-
+				$meta = $this->classify_tes_meta($temp->tes_id, $temp->tes_nama);
+				if($meta['has_rows']){
 					$item = new stdClass();
 					$item->tes_id = $temp->tes_id;
 					$item->tes_nama = $temp->tes_nama;
@@ -96,18 +77,17 @@ class Tes_dashboard extends Tes_Controller {
 					$item->tes_begin_time = $temp->tes_begin_time;
 					$item->tes_end_time = $temp->tes_end_time;
 					$item->tes_duration_time = $temp->tes_duration_time;
-					$item->total_soal = $total_soal;
+					$item->total_soal = $meta['total_soal'];
+					$item->base_mapel = $this->extract_base_mapel($temp->tes_nama);
+					$item->exam_category = $meta['category'];
 
-					if($has_essay && !$has_pg){
-						$item->exam_category = 'essay';
+					if($item->exam_category === 'essay'){
 						$item->category_label = 'SOAL ESAI / URAIAN';
 						$item->category_icon = 'fa-pencil-square-o';
-					}elseif($has_essay && $has_pg){
-						$item->exam_category = 'mixed';
+					}elseif($item->exam_category === 'mixed'){
 						$item->category_label = 'PILIHAN GANDA & ESAI';
 						$item->category_icon = 'fa-files-o';
 					}else{
-						$item->exam_category = 'pg';
 						$item->category_label = 'PILIHAN GANDA';
 						$item->category_icon = 'fa-list-ul';
 					}
@@ -164,6 +144,58 @@ class Tes_dashboard extends Tes_Controller {
 					$daftar_tes[] = $item;
 				}
 			}
+
+			// Kunci otomatis Esai jika pasangan PG untuk mapel yang sama belum selesai (kecuali GURU-REVIEW)
+			if(!$this->is_review_group($data['group'])){
+				$pg_status_by_base = array();
+				foreach($daftar_tes as $it){
+					if($it->exam_category === 'pg' && $it->base_mapel !== ''){
+						$pg_status_by_base[$it->base_mapel] = $it->status_type;
+					}
+				}
+				foreach($daftar_tes as $it){
+					if($it->exam_category === 'essay' && $it->status_type === 'ready' && $it->base_mapel !== ''){
+						if(isset($pg_status_by_base[$it->base_mapel]) && $pg_status_by_base[$it->base_mapel] !== 'done'){
+							$it->status_type = 'locked_pg';
+							$it->status_label = 'Selesaikan PG Dulu';
+							$it->action_url = '';
+							$it->action_text = 'SELESAIKAN PILIHAN GANDA TERLEBIH DAHULU';
+						}
+					}
+				}
+			}
+
+			// Urutkan kartu: aktif di atas, terkunci/upcoming di tengah, selesai/berakhir di bawah; PG selalu di atas Esai
+			usort($daftar_tes, function($a, $b){
+				$prio = array(
+					'ongoing'   => 1,
+					'ready'     => 2,
+					'locked_pg' => 3,
+					'upcoming'  => 4,
+					'done'      => 5,
+					'expired'   => 6
+				);
+				$pa = isset($prio[$a->status_type]) ? $prio[$a->status_type] : 9;
+				$pb = isset($prio[$b->status_type]) ? $prio[$b->status_type] : 9;
+				if($pa !== $pb){
+					return ($pa < $pb) ? -1 : 1;
+				}
+				$cmp_time = strcmp((string)$a->tes_begin_time, (string)$b->tes_begin_time);
+				if($cmp_time !== 0){
+					return $cmp_time;
+				}
+				$cmp_base = strcmp((string)$a->base_mapel, (string)$b->base_mapel);
+				if($cmp_base !== 0){
+					return $cmp_base;
+				}
+				$cat_prio = array('pg' => 1, 'mixed' => 2, 'essay' => 3);
+				$ca = isset($cat_prio[$a->exam_category]) ? $cat_prio[$a->exam_category] : 9;
+				$cb = isset($cat_prio[$b->exam_category]) ? $cat_prio[$b->exam_category] : 9;
+				if($ca !== $cb){
+					return ($ca < $cb) ? -1 : 1;
+				}
+				return strcmp((string)$a->tes_nama, (string)$b->tes_nama);
+			});
 		}
 		$data['daftar_tes'] = $daftar_tes;
 		
@@ -205,6 +237,10 @@ class Tes_dashboard extends Tes_Controller {
 
         			if($this->cbt_tesgrup_model->count_by_tes_and_group($query_tes->tes_id, $user_grup_id)->row()->hasil == 0){
         				redirect('tes_dashboard');
+        			}
+        			if($this->is_essay_locked_by_pg($user_id, $user_grup_id, $this->access_tes->get_group(), $query_tes)){
+        				redirect('tes_dashboard');
+        				return;
         			}
 
     				if($this->cbt_tes_user_model->count_by_user_tes($user_id, $query_tes->tes_id)->row()->hasil==0){
@@ -306,6 +342,13 @@ class Tes_dashboard extends Tes_Controller {
 				if($this->cbt_tesgrup_model->count_by_tes_and_group($tes_id, $user_grup_id)->row()->hasil == 0 || $now_dt < $begin_dt || $now_dt > $end_dt){
 					$status['status'] = 2;
 					$status['pesan'] = '';
+					echo json_encode($status);
+					return;
+				}
+				// Guard server: blokir mulai Esai jika pasangan PG belum selesai (kecuali GURU-REVIEW)
+				if($this->is_essay_locked_by_pg($user_id, $user_grup_id, $this->access_tes->get_group(), $query_tes)){
+					$status['status'] = 0;
+					$status['pesan'] = 'Silahkan selesaikan ujian Pilihan Ganda terlebih dahulu sebelum mengerjakan Soal Esai.';
 					echo json_encode($status);
 					return;
 				}
@@ -687,5 +730,86 @@ class Tes_dashboard extends Tes_Controller {
 		}
 
 		return $sort_dir;
+	}
+
+	private function extract_base_mapel($tes_nama){
+		return strtolower(trim((string)preg_replace('/\s*\((pg|pilihan\s*ganda|esai|essay|uraian)\)\s*$/i', '', (string)$tes_nama)));
+	}
+
+	private function is_review_group($grup_nama){
+		return (strtoupper(trim((string)$grup_nama)) === 'GURU-REVIEW');
+	}
+
+	private function classify_tes_meta($tes_id, $tes_nama){
+		$query_topik_set = $this->cbt_tes_topik_set_model->get_by_kolom('tset_tes_id', $tes_id);
+		if($query_topik_set->num_rows() <= 0){
+			return array('has_rows' => false, 'total_soal' => 0, 'category' => 'pg');
+		}
+		$total_soal = 0;
+		$has_pg = false;
+		$has_essay = false;
+		foreach($query_topik_set->result() as $tset){
+			$total_soal += (int)$tset->tset_jumlah;
+			if((int)$tset->tset_tipe === 1){
+				$has_pg = true;
+			}elseif((int)$tset->tset_tipe === 2 || (int)$tset->tset_tipe === 3){
+				$has_essay = true;
+			}else{
+				if(preg_match('/\b(esai|essay|uraian)\b/i', (string)$tes_nama)){
+					$has_essay = true;
+				}else{
+					$has_pg = true;
+				}
+			}
+		}
+		if($has_essay && !$has_pg){
+			$category = 'essay';
+		}elseif($has_essay && $has_pg){
+			$category = 'mixed';
+		}else{
+			$category = 'pg';
+		}
+		return array('has_rows' => true, 'total_soal' => $total_soal, 'category' => $category);
+	}
+
+	private function is_essay_locked_by_pg($user_id, $grup_id, $grup_nama, $tes_row){
+		if($this->is_review_group($grup_nama)){
+			return false;
+		}
+		$meta = $this->classify_tes_meta($tes_row->tes_id, $tes_row->tes_nama);
+		if(!$meta['has_rows'] || $meta['category'] !== 'essay'){
+			return false;
+		}
+		$base = $this->extract_base_mapel($tes_row->tes_nama);
+		if($base === ''){
+			return false;
+		}
+		$query_daftar = $this->cbt_tesgrup_model->get_jadwal_hari_ini($grup_id);
+		if($query_daftar->num_rows() <= 0){
+			return false;
+		}
+		$now_dt = new DateTime();
+		foreach($query_daftar->result() as $other){
+			if((int)$other->tes_id === (int)$tes_row->tes_id){
+				continue;
+			}
+			if($this->extract_base_mapel($other->tes_nama) !== $base){
+				continue;
+			}
+			$other_meta = $this->classify_tes_meta($other->tes_id, $other->tes_nama);
+			if(!$other_meta['has_rows'] || $other_meta['category'] !== 'pg'){
+				continue;
+			}
+			if($this->cbt_tes_user_model->count_by_user_tes($user_id, $other->tes_id)->row()->hasil == 0){
+				return true;
+			}
+			$tu = $this->cbt_tes_user_model->get_by_user_tes($user_id, $other->tes_id)->row();
+			$tanggal_tes = new DateTime($tu->tesuser_creation_time);
+			$tanggal_tes->modify('+'.$other->tes_duration_time.' minutes');
+			if($now_dt < $tanggal_tes && (int)$tu->tesuser_status !== 4){
+				return true;
+			}
+		}
+		return false;
 	}
 }
