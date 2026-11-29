@@ -57,8 +57,8 @@
 		margin-bottom: 16px;
 	}
 	.cbt-input-group .form-control {
-		height: 50px;
-		font-size: 17px;
+		height: 52px;
+		font-size: 18px;
 		font-weight: 600;
 		padding: 10px 44px 10px 16px;
 		border-radius: 8px;
@@ -72,9 +72,9 @@
 	}
 	.cbt-input-group .form-control-feedback {
 		width: 44px;
-		height: 50px;
-		line-height: 50px !important;
-		font-size: 17px;
+		height: 52px;
+		line-height: 52px !important;
+		font-size: 18px;
 		color: #78909c;
 	}
 	.cbt-login-actions {
@@ -129,13 +129,13 @@
 			margin-bottom: 12px;
 		}
 		.cbt-input-group .form-control {
-			height: 44px;
-			font-size: 15px;
+			height: 50px;
+			font-size: 17px;
 		}
 		.cbt-input-group .form-control-feedback {
-			height: 44px;
-			line-height: 44px !important;
-			font-size: 15px;
+			height: 50px;
+			line-height: 50px !important;
+			font-size: 17px;
 		}
 		.cbt-show-pass {
 			font-size: 13.5px;

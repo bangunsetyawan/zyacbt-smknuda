@@ -66,6 +66,10 @@
         max-width: 100%;
         height: auto;
       }
+      .wrapper {
+        overflow: visible !important;
+        overflow-x: clip !important;
+      }
       .main-header .navbar {
         min-height: 54px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.12);
