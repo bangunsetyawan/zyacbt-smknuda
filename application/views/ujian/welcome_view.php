@@ -93,6 +93,47 @@
 		border-radius: 8px !important;
 		box-shadow: 0 4px 10px rgba(0, 166, 90, 0.25);
 	}
+	.cbt-login-rules {
+		background: #fffbeb;
+		border: 1px solid #fde68a;
+		border-left: 4px solid #f59e0b;
+		border-radius: 10px;
+		padding: 13px 15px;
+		margin-top: 14px;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+	}
+	.cbt-login-rules-title {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 13.5px;
+		font-weight: 800;
+		color: #b45309;
+		margin: 0 0 8px 0;
+	}
+	.cbt-login-rules-list {
+		padding-left: 18px;
+		margin: 0 0 9px 0;
+		font-size: 13px;
+		line-height: 1.45;
+		color: #334155;
+	}
+	.cbt-login-rules-list li {
+		margin-bottom: 4px;
+	}
+	.cbt-login-rules-list li:last-child {
+		margin-bottom: 0;
+	}
+	.cbt-login-rules-note {
+		border-top: 1px dashed #fde68a;
+		padding-top: 8px;
+		margin: 0;
+		font-size: 12.5px;
+		font-style: italic;
+		font-weight: 700;
+		color: #00733e;
+		text-align: center;
+	}
 	@media (max-width: 600px) {
 		section.content {
 			padding-top: 10px !important;
@@ -145,6 +186,23 @@
 			height: 44px;
 			font-size: 15px;
 		}
+		.cbt-login-rules {
+			padding: 11px 12px;
+			margin-top: 10px;
+		}
+		.cbt-login-rules-title {
+			font-size: 12.5px;
+			margin-bottom: 6px;
+		}
+		.cbt-login-rules-list {
+			font-size: 12px;
+			line-height: 1.4;
+			margin-bottom: 7px;
+		}
+		.cbt-login-rules-note {
+			font-size: 11.5px;
+			padding-top: 6px;
+		}
 	}
 </style>
 
@@ -190,6 +248,20 @@
 		            </button>
 	          	</div>
     		</div>
+
+      		<div class="cbt-login-rules">
+        		<h4 class="cbt-login-rules-title">
+        			<i class="fa fa-exclamation-triangle"></i>
+        			<span>Aturan &amp; Pengaturan HP Sebelum Ujian</span>
+        		</h4>
+        		<ol class="cbt-login-rules-list">
+        			<li><strong>Wajib aktifkan Mode Pesawat</strong>, lalu nyalakan <strong>WiFi saja</strong> dan sambungkan ke <strong>WiFi Ruang Ujian</strong>.</li>
+        			<li><strong>Dilarang menghidupkan Paket Data</strong> atau menyambung ke hotspot lain selama ujian berlangsung.</li>
+        			<li><strong>Dilarang keluar halaman, membuka aplikasi lain, <em>split-screen</em>, atau <em>screenshot</em>.</strong> Semua aktivitas perpindahan dan jaringan tercatat di log sistem pengawas.</li>
+        			<li>Login sesuai <strong>Kartu Peserta</strong>. Jika koneksi terputus atau ada kendala, segera lapor <strong>Pengawas Ruang</strong>.</li>
+        		</ol>
+        		<p class="cbt-login-rules-note">Berdo'a sebelum mengerjakan soal &mdash; kerjakan dengan jujur dan percaya diri.</p>
+      		</div>
     	</div>
     	</form>
     </section><!-- /.content -->
