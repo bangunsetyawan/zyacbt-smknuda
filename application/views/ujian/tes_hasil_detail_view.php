@@ -74,22 +74,24 @@
 						</div><!-- /.box-header -->
 
 						<div class="box-body">
-							<table id="table-soal" class="table table-bordered">
-								<thead>
-									<tr>
-										<th>No.</th>
-										<th>Tipe Soal</th>
-										<th>Soal</th>
-									</tr>
-								</thead>
-								<tbody>
-									<tr>
-										<td> </td>
-										<td> </td>
-										<td> </td>
-									</tr>
-								</tbody>
-							</table>                        
+							<div class="table-responsive">
+								<table id="table-soal" class="table table-bordered">
+									<thead>
+										<tr>
+											<th>No.</th>
+											<th>Tipe Soal</th>
+											<th>Soal</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td> </td>
+											<td> </td>
+											<td> </td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
 						</div>
 					</div>
 			</div>

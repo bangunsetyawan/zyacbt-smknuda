@@ -90,13 +90,17 @@
 		border-radius: 12px;
 		border: 1.5px solid #cbd5e1;
 		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
-		overflow: hidden;
+		overflow: visible;
 		margin-bottom: 16px;
 	}
 	.cbt-question-header {
 		background: #00a65a;
 		color: #ffffff;
 		padding: 13px 16px;
+		border-radius: 10px 10px 0 0;
+		position: sticky;
+		top: 0;
+		z-index: 20;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -137,6 +141,11 @@
 		font-size: 17px;
 		line-height: 1.65;
 		color: #0f172a;
+	}
+	#isi-tes-soal table {
+		max-width: 100%;
+		display: block;
+		overflow-x: auto;
 	}
 	.cbt-question-stem {
 		background: #ffffff;
@@ -268,6 +277,7 @@
 	.cbt-question-footer {
 		background: #ffffff;
 		border-top: 1.5px solid #e2e8f0;
+		border-radius: 0 0 10px 10px;
 		padding: 14px 16px;
 		display: grid;
 		grid-template-columns: 1fr 1fr 1fr;
@@ -315,14 +325,197 @@
 		color: #ffffff !important;
 		box-shadow: 0 3px 10px rgba(220, 38, 38, 0.28);
 	}
-	@media (max-width: 520px) {
-		.cbt-question-footer {
-			grid-template-columns: 1fr 1fr;
+	@media (max-width: 600px) {
+		.cbt-exam-wrap {
+			padding: 8px 0 0 0;
+			margin-bottom: 18px;
 		}
-		.cbt-nav-btn-ragu {
-			grid-column: 1 / -1;
-			order: 3;
-			height: 46px;
+		.cbt-exam-topbar {
+			padding: 8px 10px;
+			margin-bottom: 8px;
+			gap: 6px;
+			border-left-width: 4px;
+			border-radius: 10px;
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.cbt-exam-name {
+			font-size: 13.5px;
+			line-height: 1.25;
+		}
+		.cbt-exam-name small {
+			font-size: 10px;
+			margin-bottom: 1px;
+		}
+		.cbt-zoom-bar {
+			padding: 3px 5px;
+			gap: 4px;
+			border-radius: 7px;
+			justify-content: space-between;
+		}
+		.cbt-zoom-label {
+			font-size: 11px;
+		}
+		.cbt-zoom-btn {
+			flex: 1;
+			text-align: center;
+			padding: 4px 6px;
+			font-size: 11.5px;
+		}
+		.cbt-question-card {
+			margin-bottom: 10px;
+			border-radius: 10px;
+		}
+		.cbt-question-header {
+			padding: 8px 11px;
+		}
+		.cbt-question-badge {
+			font-size: 14.5px;
+		}
+		.cbt-timer-pill {
+			padding: 4px 9px;
+			font-size: 12.5px;
+			gap: 5px;
+		}
+		.cbt-question-body {
+			padding: 10px 8px;
+		}
+		#isi-tes-soal {
+			font-size: 14.5px;
+			line-height: 1.58;
+		}
+		.cbt-question-stem {
+			padding: 11px 10px;
+			margin-bottom: 10px;
+			border-width: 1.5px;
+			border-left-width: 4px;
+			border-radius: 8px;
+		}
+		.cbt-options-list {
+			gap: 8px;
+		}
+		.cbt-opt-card {
+			padding: 9px 10px;
+			gap: 9px;
+			border-width: 1.5px;
+			border-radius: 8px;
+		}
+		.cbt-opt-card.is-selected {
+			border-width: 2px;
+		}
+		.cbt-opt-letter {
+			width: 30px;
+			height: 30px;
+			font-size: 13.5px;
+			border-radius: 6px;
+		}
+		.cbt-opt-text {
+			padding-top: 2px;
+			line-height: 1.48;
+		}
+		.cbt-essay-input {
+			min-height: 120px;
+			font-size: 14.5px !important;
+			padding: 10px !important;
+		}
+		.cbt-short-input {
+			height: 44px !important;
+			font-size: 15px !important;
+			padding: 8px 12px !important;
+		}
+		.cbt-btn-save-essay {
+			height: 42px;
+			font-size: 14px;
+		}
+		.cbt-question-footer {
+			grid-template-columns: 1fr auto 1fr;
+			padding: 9px 8px;
+			gap: 6px;
+		}
+		.cbt-nav-btn {
+			height: 40px;
+			font-size: 12px;
+			gap: 4px;
+			padding: 0 7px;
+			border-radius: 8px !important;
+			white-space: nowrap;
+		}
+		.cbt-nav-btn-ragu input[type="checkbox"] {
+			width: 15px;
+			height: 15px;
+		}
+		.cbt-numpad-card {
+			padding: 11px 10px;
+			border-radius: 10px;
+		}
+		.cbt-numpad-header {
+			margin-bottom: 8px;
+			padding-bottom: 7px;
+		}
+		.cbt-numpad-title {
+			font-size: 14px;
+		}
+		.cbt-legend {
+			font-size: 11px;
+			gap: 8px;
+		}
+		.cbt-numpad-grid {
+			grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+			gap: 6px;
+		}
+		.cbt-num-btn {
+			height: 38px !important;
+			font-size: 13.5px !important;
+			border-radius: 7px !important;
+		}
+		.cbt-last-question-hint {
+			padding: 7px 9px;
+			font-size: 11.5px;
+		}
+		#modal-hentikan .modal-body {
+			padding: 12px !important;
+		}
+		.cbt-stop-alert {
+			font-size: 13px;
+			padding: 10px 11px;
+			margin-bottom: 12px;
+		}
+		.cbt-stop-field {
+			margin-bottom: 10px;
+		}
+		.cbt-stop-field .form-control {
+			height: 38px;
+			font-size: 13.5px;
+		}
+		.cbt-stop-check-box {
+			padding: 10px;
+			gap: 9px;
+		}
+		.cbt-stop-check-box input[type="checkbox"] {
+			width: 20px;
+			height: 20px;
+		}
+		.cbt-stop-check-box span {
+			font-size: 13px;
+		}
+		.cbt-stop-footer {
+			padding: 11px 12px 14px 12px;
+			gap: 8px;
+		}
+		.cbt-btn-confirm-stop {
+			height: 44px;
+			font-size: 14.5px;
+		}
+		.cbt-btn-cancel-stop {
+			height: 40px;
+			font-size: 13.5px;
+		}
+	}
+	@media (max-width: 359px) {
+		.cbt-nav-btn {
+			font-size: 11px;
+			padding: 0 5px;
+			gap: 3px;
 		}
 	}
 
@@ -679,7 +872,7 @@
 
 <script type="text/javascript">
     function setZoomPercent(percent, btnEl){
-        var basePx = 17;
+        var basePx = (window.innerWidth <= 600) ? 14.5 : 16.5;
         var calcPx = Math.round((basePx * percent) / 100);
         $('#isi-tes-soal').css({
             "font-size": calcPx + "px",

@@ -100,6 +100,14 @@
         .cbt-brand { font-size: 18px; }
         .cbt-clock-badge { font-size: 13px; padding: 5px 11px; }
       }
+      @media (max-width: 600px) {
+        .content-wrapper > .container { padding-left: 8px; padding-right: 8px; width: 100%; }
+        .main-header .navbar { min-height: 46px; }
+        .cbt-topbar { min-height: 46px; padding: 0 10px; }
+        .cbt-brand { font-size: 16px; }
+        .cbt-clock-badge { font-size: 12px; padding: 4px 9px; gap: 5px; }
+        .main-footer { padding: 8px 10px; font-size: 12px; }
+      }
     </style>
   </head>
   <!-- ADD THE CLASS layout-top-nav TO REMOVE THE SIDEBAR. -->

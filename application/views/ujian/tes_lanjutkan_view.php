@@ -62,12 +62,14 @@
 		font-size: 14.5px;
 		font-weight: 600;
 		color: #64748b;
+		flex-shrink: 0;
 	}
 	.cbt-confirm-val {
 		font-size: 16px;
 		font-weight: 800;
 		color: #1e293b;
 		text-align: right;
+		word-break: break-word;
 	}
 	.cbt-token-box {
 		background: #fffbeb;
@@ -120,6 +122,72 @@
 		justify-content: center;
 		gap: 6px;
 		color: #475569;
+	}
+	@media (max-width: 600px) {
+		.cbt-confirm-wrap {
+			padding: 10px 0 0 0;
+			margin-bottom: 18px;
+		}
+		.cbt-confirm-card {
+			padding: 14px 12px;
+			border-radius: 10px;
+		}
+		.cbt-confirm-header {
+			margin-bottom: 12px;
+			padding-bottom: 10px;
+		}
+		.cbt-confirm-icon {
+			width: 40px;
+			height: 40px;
+			font-size: 18px;
+			margin-bottom: 7px;
+		}
+		.cbt-confirm-title {
+			font-size: 16.5px;
+		}
+		.cbt-confirm-sub {
+			font-size: 12px;
+		}
+		.cbt-confirm-list {
+			padding: 4px 11px;
+			margin-bottom: 12px;
+			border-radius: 8px;
+		}
+		.cbt-confirm-row {
+			padding: 8px 0;
+			gap: 8px;
+		}
+		.cbt-confirm-label {
+			font-size: 12px;
+		}
+		.cbt-confirm-val {
+			font-size: 13px;
+		}
+		.cbt-token-box {
+			padding: 10px 12px;
+			margin-bottom: 14px;
+		}
+		.cbt-token-box label {
+			font-size: 12px;
+			margin-bottom: 6px;
+		}
+		.cbt-token-input {
+			height: 42px;
+			font-size: 16px;
+		}
+		.cbt-btn-start {
+			height: 44px;
+			font-size: 14.5px;
+			border-radius: 8px !important;
+		}
+		.cbt-btn-start i {
+			font-size: 17px !important;
+		}
+		.cbt-btn-back {
+			height: 38px;
+			font-size: 13px;
+			border-radius: 8px !important;
+		}
 	}
 </style>
 

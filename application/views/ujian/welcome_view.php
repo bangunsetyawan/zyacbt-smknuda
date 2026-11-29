@@ -93,6 +93,59 @@
 		border-radius: 8px !important;
 		box-shadow: 0 4px 10px rgba(0, 166, 90, 0.25);
 	}
+	@media (max-width: 600px) {
+		section.content {
+			padding-top: 10px !important;
+			padding-left: 4px !important;
+			padding-right: 4px !important;
+		}
+		.cbt-login-wrap {
+			margin: 4px auto 16px auto;
+			padding: 0 2px;
+		}
+		.cbt-login-header {
+			margin-bottom: 12px;
+		}
+		.cbt-login-header img {
+			height: 64px;
+			margin-bottom: 8px;
+		}
+		.cbt-login-title {
+			font-size: 18px;
+		}
+		.cbt-event-badge {
+			margin-top: 8px;
+			font-size: 12.5px;
+			padding: 6px 12px;
+		}
+		.cbt-login-card {
+			padding: 18px 15px;
+		}
+		.cbt-login-card-title {
+			font-size: 15px;
+			margin-bottom: 14px;
+		}
+		.cbt-input-group {
+			margin-bottom: 12px;
+		}
+		.cbt-input-group .form-control {
+			height: 44px;
+			font-size: 15px;
+		}
+		.cbt-input-group .form-control-feedback {
+			height: 44px;
+			line-height: 44px !important;
+			font-size: 15px;
+		}
+		.cbt-show-pass {
+			font-size: 13.5px;
+			margin-bottom: 12px;
+		}
+		.cbt-btn-submit {
+			height: 44px;
+			font-size: 15px;
+		}
+	}
 </style>
 
 <div class="container">

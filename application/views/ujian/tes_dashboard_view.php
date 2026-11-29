@@ -212,7 +212,7 @@
 		margin-bottom: 14px;
 	}
 	.cbt-test-title {
-		font-size: 20px;
+		font-size: 18px;
 		font-weight: 800;
 		color: #0f172a;
 		margin: 0 0 4px 0;
@@ -307,9 +307,9 @@
 		justify-content: center;
 		gap: 9px;
 		width: 100%;
-		min-height: 54px;
+		min-height: 46px;
 		padding: 10px 14px;
-		font-size: 17px;
+		font-size: 15.5px;
 		font-weight: 800;
 		letter-spacing: 0.4px;
 		border-radius: 10px !important;
@@ -473,6 +473,168 @@
 		color: #64748b;
 		font-weight: 600;
 	}
+	@media (max-width: 600px) {
+		.cbt-dash-wrap {
+			padding: 10px 0 0 0;
+			margin-bottom: 18px;
+		}
+		.cbt-profile-card {
+			padding: 10px 12px;
+			margin-bottom: 8px;
+			border-left-width: 4px;
+			border-radius: 10px;
+			gap: 8px;
+		}
+		.cbt-profile-main {
+			gap: 10px;
+		}
+		.cbt-profile-avatar {
+			width: 36px;
+			height: 36px;
+			font-size: 16px;
+		}
+		.cbt-profile-greeting {
+			font-size: 10.5px;
+			margin-bottom: 2px;
+		}
+		.cbt-profile-name {
+			font-size: 15.5px;
+			margin-bottom: 4px;
+		}
+		.cbt-badge {
+			padding: 2px 8px;
+			font-size: 11.5px;
+		}
+		.cbt-info-card {
+			padding: 8px 11px;
+			margin-bottom: 10px;
+			border-left-width: 4px;
+			border-radius: 8px;
+		}
+		.cbt-info-title {
+			font-size: 12.5px;
+			margin-bottom: 3px;
+		}
+		.cbt-info-body {
+			font-size: 12px;
+			line-height: 1.4;
+		}
+		.cbt-section-header {
+			padding: 9px 11px;
+			margin-bottom: 8px;
+			border-radius: 10px;
+			flex-wrap: nowrap;
+			gap: 8px;
+		}
+		.cbt-section-title {
+			font-size: 14px;
+			margin-bottom: 2px;
+			gap: 6px;
+		}
+		.cbt-section-date {
+			font-size: 11.5px;
+		}
+		.cbt-btn-refresh {
+			padding: 6px 10px;
+			font-size: 12px;
+			border-radius: 7px;
+			gap: 5px;
+			flex-shrink: 0;
+		}
+		.cbt-filter-bar {
+			padding: 9px 10px;
+			margin-bottom: 10px;
+			border-radius: 10px;
+		}
+		.cbt-filter-tabs {
+			flex-wrap: nowrap;
+			gap: 5px;
+			margin-bottom: 8px;
+			overflow-x: auto;
+		}
+		.cbt-filter-tab {
+			flex: 1;
+			text-align: center;
+			white-space: nowrap;
+			padding: 5px 7px;
+			font-size: 11px;
+		}
+		.cbt-search-form {
+			gap: 6px;
+		}
+		.cbt-search-input {
+			height: 34px;
+			font-size: 13px;
+			padding: 0 10px;
+			border-radius: 8px;
+		}
+		.cbt-search-btn,
+		.cbt-search-reset {
+			height: 34px;
+			padding: 0 11px;
+			font-size: 12.5px;
+			border-radius: 8px;
+		}
+		.cbt-filter-status {
+			margin-top: 6px;
+			font-size: 11px;
+		}
+		.cbt-test-card {
+			padding: 11px 12px;
+			margin-bottom: 10px;
+			border-left-width: 4px;
+			border-radius: 10px;
+		}
+		.cbt-test-card-badges {
+			margin-bottom: 7px;
+			gap: 6px;
+		}
+		.cbt-type-badge,
+		.cbt-status-pill {
+			padding: 3px 8px;
+			font-size: 10.5px;
+			gap: 4px;
+		}
+		.cbt-test-card-top {
+			margin-bottom: 9px;
+		}
+		.cbt-test-title {
+			font-size: 15px;
+			line-height: 1.3;
+		}
+		.cbt-test-sub {
+			font-size: 12px;
+		}
+		.cbt-test-meta {
+			padding: 8px 10px;
+			gap: 8px;
+			margin-bottom: 10px;
+			border-radius: 8px;
+		}
+		.cbt-meta-label {
+			font-size: 10px;
+			margin-bottom: 2px;
+		}
+		.cbt-meta-value {
+			font-size: 13px;
+		}
+		.cbt-score-banner {
+			font-size: 13px;
+			padding-top: 7px;
+		}
+		.cbt-btn-action,
+		.cbt-btn-locked {
+			min-height: 40px;
+			padding: 8px 12px;
+			font-size: 13.5px;
+			border-radius: 8px !important;
+			gap: 6px;
+		}
+		.cbt-btn-action i,
+		.cbt-btn-locked i {
+			font-size: 15px !important;
+		}
+	}
 </style>
 
 <div class="container">
@@ -492,7 +654,7 @@
 							<i class="fa fa-users"></i> Kelas / Grup: <?php echo htmlspecialchars($group, ENT_QUOTES, 'UTF-8'); ?>
 						</span>
 						<?php } ?>
-						<?php if(!empty($user_detail)){ ?>
+						<?php if(!empty($user_detail) && trim((string)$user_detail) !== trim((string)$group)){ ?>
 						<span class="cbt-badge cbt-badge-room">
 							<i class="fa fa-map-marker"></i> <?php echo htmlspecialchars($user_detail, ENT_QUOTES, 'UTF-8'); ?>
 						</span>
