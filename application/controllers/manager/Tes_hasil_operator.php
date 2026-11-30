@@ -168,6 +168,8 @@ class Tes_hasil_operator extends Member_Controller {
                 tu.tesuser_tes_id,
                 tu.tesuser_status,
                 tu.tesuser_creation_time,
+                tu.tesuser_last_ping,
+                tu.tesuser_last_mode,
                 t.tes_nama,
                 t.tes_duration_time,
                 COUNT(ts.tessoal_id) AS total_soal,
@@ -233,7 +235,7 @@ class Tes_hasil_operator extends Member_Controller {
 
         $now_dt = new DateTime();
         $items = array();
-        $summary = array('total' => 0, 'merah' => 0, 'kuning' => 0, 'hijau' => 0, 'belum' => 0, 'masalah' => 0);
+        $summary = array('total' => 0, 'merah' => 0, 'kuning' => 0, 'hijau' => 0, 'belum' => 0, 'masalah' => 0, 'terputus' => 0);
 
         foreach($users as $u){
             $uid = (int)$u->user_id;
@@ -346,6 +348,21 @@ class Tes_hasil_operator extends Member_Controller {
                 $sort_priority = 5;
             }
 
+            // Heartbeat (1 Des 2026): tes berjalan tapi sinyal terakhir > 15 detik = TERPUTUS
+            $terputus = 0;
+            $terputus_sejak = '-';
+            $ping_umur_detik = null;
+            if($sesi && $status_kode === 'berjalan' && !empty($sesi->tesuser_last_ping)){
+                $ping_umur_detik = time() - strtotime($sesi->tesuser_last_ping);
+                if($ping_umur_detik > 15){
+                    $terputus = 1;
+                    $terputus_sejak = date('H:i:s', strtotime($sesi->tesuser_last_ping));
+                    if($sort_priority > 2){
+                        $sort_priority = 2;
+                    }
+                }
+            }
+
             $summary['total']++;
             if(isset($summary[$warna])){
                 $summary[$warna]++;
@@ -353,11 +370,17 @@ class Tes_hasil_operator extends Member_Controller {
             if($warna === 'merah' || $warna === 'kuning'){
                 $summary['masalah']++;
             }
+            if($terputus){
+                $summary['terputus']++;
+                if($warna !== 'merah' && $warna !== 'kuning'){
+                    $summary['masalah']++;
+                }
+            }
 
             // Default: utamakan Kuning & Merah saja (Hijau & Belum cukup angka ringkasan).
             // Jika pengawas sedang mengetik pencarian nama/NISN, tampilkan siswa yang dicari walaupun Hijau/Belum.
             if($filter_warna === 'masalah'){
-                if($search === '' && $warna !== 'merah' && $warna !== 'kuning'){
+                if($search === '' && $warna !== 'merah' && $warna !== 'kuning' && !$terputus){
                     continue;
                 }
             }elseif($filter_warna !== '' && $filter_warna !== 'semua' && $filter_warna !== $warna){
@@ -464,7 +487,10 @@ class Tes_hasil_operator extends Member_Controller {
                 'anomali_count'   => $anomali_count,
                 'anomali_summary' => $anomali_summary,
                 'catatan_log'     => $catatan_log,
-                'sort_priority'   => $sort_priority
+                'sort_priority'   => $sort_priority,
+                'terputus'        => $terputus,
+                'terputus_sejak'  => $terputus_sejak,
+                'ping_umur_detik' => $ping_umur_detik
             );
         }
 

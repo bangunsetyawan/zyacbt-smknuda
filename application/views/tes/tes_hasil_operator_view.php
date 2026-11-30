@@ -555,6 +555,7 @@
                             + '<div style="text-align:right;">'
                                 + '<span class="badge-net ' + badgeClass + '"><i class="fa ' + badgeIcon + '"></i> ' + esc_html(it.badge_label) + '</span>'
                                 + (it.anomali_count > 0 ? '<br><span class="badge-anomali"><i class="fa fa-exchange"></i> ' + esc_html(it.anomali_count) + 'x Pindah/Keluar Jalur</span>' : '')
+                                + (it.terputus == 1 ? '<br><span class="badge-net" style="background-color:#ea580c;"><i class="fa fa-unlink"></i> TERPUTUS sejak ' + esc_html(it.terputus_sejak || '-') + '</span>' : '')
                             + '</div>'
                         + '</div>';
 
