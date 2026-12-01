@@ -217,17 +217,33 @@ class Tes_hasil_operator extends Member_Controller {
                             'pub_count' => 0,
                             'kembali_count' => 0,
                             'has_pub' => false,
+                            'terputus_count' => 0,
+                            'terputus_max' => 0,
+                            'selesai_ts' => null,
                             'last_log' => $lg->log,
                             'last_ts' => date('H:i:s', strtotime($lg->ts)),
                             'last_ts_raw' => $lg->ts
                         );
                     }
                     $log_by_username[$uname]['count']++;
-                    if(strpos($lg->log, 'KEMBALI KE LAN') === 0){
+                    if(strpos($lg->log, 'TERPUTUS ') === 0){
+                        // Format log heartbeat: TERPUTUS {gap} detik - sinyal hilang ...
+                        if(preg_match('/^TERPUTUS (\d+) detik/', (string)$lg->log, $m_putus)){
+                            $gap_putus = (int)$m_putus[1];
+                            $log_by_username[$uname]['terputus_count']++;
+                            if($gap_putus > (int)$log_by_username[$uname]['terputus_max']){
+                                $log_by_username[$uname]['terputus_max'] = $gap_putus;
+                            }
+                        }
+                    }elseif(strpos($lg->log, 'KEMBALI KE LAN') === 0){
                         $log_by_username[$uname]['kembali_count']++;
                     }elseif(strpos($lg->log, 'PAKET DATA') !== false || strpos($lg->log, 'PUB|') !== false){
                         $log_by_username[$uname]['has_pub'] = true;
                         $log_by_username[$uname]['pub_count']++;
+                    }
+                    // Jam tekan tombol Selesai (aksi [SELESAI] di log; log diurut DESC jadi yang pertama = terbaru)
+                    if($log_by_username[$uname]['selesai_ts'] === null && preg_match('/\[SELESAI\]/', (string)$lg->log)){
+                        $log_by_username[$uname]['selesai_ts'] = $lg->ts;
                     }
                 }
             }
@@ -243,50 +259,15 @@ class Tes_hasil_operator extends Member_Controller {
             $sesi = isset($sesi_by_user[$uid]) ? $sesi_by_user[$uid] : null;
             $ulog = isset($log_by_username[$uname]) ? $log_by_username[$uname] : null;
 
-            // Tentukan tag IP aktif HARI INI saja (jika user_login_date != hari ini, dianggap belum login hari ini)
-            $is_logged_today = (!empty($u->user_login_date) && substr((string)$u->user_login_date, 0, 10) === $today_date);
-            $raw_tag = $is_logged_today ? trim((string)$u->user_ip) : '';
-            if($raw_tag === '' && $sesi && !empty($sesi->last_soal_ip)){
-                $raw_tag = trim((string)$sesi->last_soal_ip);
-            }
-            if($raw_tag === '' && $ulog && !empty($ulog['last_log'])){
-                if(preg_match('/((?:PUB|LAN)\|[^\s\)]+)/', (string)$ulog['last_log'], $m_tag)){
-                    $raw_tag = $m_tag[1];
-                }
-            }
+            // (1 Des 2026) IP/jalur tidak lagi dipakai: warna kartu kini dari
+            // riwayat putus, dan kartu tidak menampilkan IP. Blok lama dihapus.
 
-            $cur_mode = '';
-            $cur_ip = '-';
-            if(strpos($raw_tag, 'PUB|') === 0){
-                $cur_mode = 'PUB';
-                $cur_ip = substr($raw_tag, 4);
-            }elseif(strpos($raw_tag, 'LAN|') === 0){
-                $cur_mode = 'LAN';
-                $cur_ip = substr($raw_tag, 4);
-            }elseif($raw_tag !== ''){
-                // Format lama tanpa prefix
-                $cur_ip = $raw_tag;
-                if(preg_match('/^(10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|192\.168\.|127\.)/', $raw_tag)){
-                    $cur_mode = 'LAN';
-                }else{
-                    $cur_mode = 'PUB';
-                }
-            }
-
-            // Perjelas tampilan apabila IP LAN tercatat sebagai Docker bridge gateway 172.18.0.1
-            $ip_display = $cur_ip;
-            if($cur_mode === 'LAN' && strpos($cur_ip, '172.18.') === 0){
-                $ip_display = '10.10.10.10 (LAN Sekolah)';
-            }
-
-            $pernah_pub = false;
-            if(($ulog && $ulog['has_pub']) || ($sesi && (int)$sesi->soal_pub_count > 0)){
-                $pernah_pub = true;
-            }
-
-            // Status & Progres Ujian (Tanpa menampilkan Nilai/Skor)
+            // Status & Durasi Ujian (Tanpa menampilkan Nilai/Skor)
+            // Selesai = siswa menekan tombol "tes selesai" (tesuser_status 4).
             $status_ujian = 'Belum Mulai';
             $status_kode = 'belum'; // berjalan | selesai | belum
+            $selesai = false;
+            $durasi_menit = null;
             $tes_nama = '-';
             $progres_teks = 'Belum membuka soal';
             $waktu_mulai = '-';
@@ -303,52 +284,49 @@ class Tes_hasil_operator extends Member_Controller {
 
                 $batas_dt = new DateTime($sesi->tesuser_creation_time);
                 $batas_dt->modify('+'.(int)$sesi->tes_duration_time.' minutes');
+                $mulai_int = strtotime($sesi->tesuser_creation_time);
 
-                if((int)$sesi->tesuser_status === 1 && $now_dt < $batas_dt){
+                if((int)$sesi->tesuser_status === 4){
+                    // Sudah tekan tombol Selesai: durasi = mulai s.d. jam selesai.
+                    $status_ujian = 'Selesai';
+                    $status_kode = 'selesai';
+                    $selesai = true;
+                    $akhir_int = $mulai_int;
+                    if($ulog && !empty($ulog['selesai_ts'])){
+                        $akhir_int = strtotime($ulog['selesai_ts']);
+                    }elseif(!empty($sesi->last_answer_time)){
+                        $akhir_int = strtotime($sesi->last_answer_time);
+                    }
+                    $durasi_menit = max(0, (int)floor(($akhir_int - $mulai_int) / 60));
+                }elseif((int)$sesi->tesuser_status === 1 && $now_dt < $batas_dt){
                     $diff = $batas_dt->diff($now_dt);
                     $sisa_mnt = ($diff->h * 60) + $diff->i;
                     $status_ujian = 'Berjalan (Sisa '.$sisa_mnt.' mnt)';
                     $status_kode = 'berjalan';
+                    $durasi_menit = max(0, (int)floor((time() - $mulai_int) / 60));
                 }else{
-                    $status_ujian = 'Selesai';
+                    // Waktu habis tanpa tekan Selesai: tampil Selesai (Waktu Habis),
+                    // durasi dihitung sampai batas waktu.
+                    $status_ujian = 'Selesai (Waktu Habis)';
                     $status_kode = 'selesai';
+                    $durasi_menit = max(0, (int)floor((strtotime($batas_dt->format('Y-m-d H:i:s')) - $mulai_int) / 60));
                 }
                 $progres_teks = 'Terjawab '.$terjawab.' / '.$total_soal.' soal';
             }elseif($ulog){
                 $waktu_aktivitas = $ulog['last_ts'];
             }
 
-            // Tentukan Warna Indikator (Merah / Kuning / Hijau / Belum)
-            // Prioritas pengurutan: 1 = MERAH, 2 = KUNING, 3 = HIJAU (Berjalan), 4 = HIJAU (Selesai/Login), 5 = BELUM
-            if($cur_mode === 'PUB'){
-                $warna = 'merah';
-                $badge_label = 'PAKET DATA / PUBLIK';
-                $jalur_teks = 'Internet / Paket Data (Cloudflare)';
-                $sort_priority = 1;
-            }elseif($cur_mode === 'LAN' && $pernah_pub){
-                $warna = 'kuning';
-                $badge_label = 'PERNAH PINDAH JARINGAN';
-                $jalur_teks = 'Saat ini LAN, tapi tercatat sempat ke Paket Data';
-                $sort_priority = 2;
-            }elseif($cur_mode === 'LAN'){
-                $warna = 'hijau';
-                $badge_label = 'LAN UJIAN (AMAN)';
-                $jalur_teks = 'Jaringan Lokal Sekolah (LAN)';
-                $sort_priority = ($status_kode === 'berjalan') ? 3 : 4;
-            }elseif($sesi){
-                // Sesi lama yang dibuat sebelum fitur pencatatan IP aktif
-                $warna = 'hijau';
-                $badge_label = 'SESI TERCATAT';
-                $jalur_teks = 'Sesi sebelum log IP aktif';
-                $sort_priority = 4;
-            }else{
-                $warna = 'belum';
-                $badge_label = 'BELUM LOGIN / MULAI';
-                $jalur_teks = 'Belum ada koneksi tercatat';
-                $sort_priority = 5;
-            }
-
-            // Heartbeat (1 Des 2026): tes berjalan tapi sinyal terakhir > 15 detik = TERPUTUS
+            // Tentukan Warna Indikator dari RIWAYAT PUTUS (1 Des 2026, keputusan Beng).
+            // Warna lama (merah = link publik, kuning = pernah pindah jaringan) DIHAPUS:
+            // siswa hanya tahu 10.10.10.10 sehingga tidak pernah merah lewat jalur itu.
+            // Putus dihitung HANYA setelah siswa masuk halaman kerja soal (ada sesi hari
+            // ini); sebelum mulai = hijau, log kosong.
+            // HIJAU: 0x putus. KUNING: putus 1-2x (tiap putus <= 30 dtk).
+            // MERAH: satu putus > 30 dtk, ATAU putus >= 3x.
+            // Prioritas pengurutan: 1 = MERAH, 2 = KUNING, 3 = HIJAU (Berjalan),
+            // 4 = HIJAU (Selesai), 5 = HIJAU (Belum Mulai)
+            $putus_count = $ulog ? (int)$ulog['terputus_count'] : 0;
+            $putus_max_detik = $ulog ? (int)$ulog['terputus_max'] : 0;
             $terputus = 0;
             $terputus_sejak = '-';
             $ping_umur_detik = null;
@@ -357,30 +335,55 @@ class Tes_hasil_operator extends Member_Controller {
                 if($ping_umur_detik > 15){
                     $terputus = 1;
                     $terputus_sejak = date('H:i:s', strtotime($sesi->tesuser_last_ping));
-                    if($sort_priority > 2){
-                        $sort_priority = 2;
+                    // Putus sedang berjalan (belum ada log TERPUTUS karena belum nyambung lagi)
+                    $putus_count += 1;
+                    if($ping_umur_detik > $putus_max_detik){
+                        $putus_max_detik = $ping_umur_detik;
                     }
                 }
+            }
+
+            if(!$sesi){
+                $warna = 'hijau';
+                $badge_label = 'BELUM MULAI';
+                $sort_priority = 5;
+            }elseif($putus_count >= 3 || $putus_max_detik > 30){
+                $warna = 'merah';
+                $badge_label = 'PUTUS '.$putus_count.'x';
+                $sort_priority = 1;
+            }elseif($putus_count >= 1){
+                $warna = 'kuning';
+                $badge_label = 'PUTUS '.$putus_count.'x';
+                $sort_priority = 2;
+            }else{
+                $warna = 'hijau';
+                $badge_label = 'AMAN';
+                $sort_priority = ($status_kode === 'berjalan') ? 3 : 4;
             }
 
             $summary['total']++;
             if(isset($summary[$warna])){
                 $summary[$warna]++;
             }
+            if($status_kode === 'belum'){
+                $summary['belum']++;
+            }
             if($warna === 'merah' || $warna === 'kuning'){
                 $summary['masalah']++;
             }
             if($terputus){
                 $summary['terputus']++;
-                if($warna !== 'merah' && $warna !== 'kuning'){
-                    $summary['masalah']++;
-                }
             }
 
             // Default: utamakan Kuning & Merah saja (Hijau & Belum cukup angka ringkasan).
             // Jika pengawas sedang mengetik pencarian nama/NISN, tampilkan siswa yang dicari walaupun Hijau/Belum.
             if($filter_warna === 'masalah'){
                 if($search === '' && $warna !== 'merah' && $warna !== 'kuning' && !$terputus){
+                    continue;
+                }
+            }elseif($filter_warna === 'belum'){
+                // Belum mulai = status, bukan warna (warna mereka hijau)
+                if($status_kode !== 'belum'){
                     continue;
                 }
             }elseif($filter_warna !== '' && $filter_warna !== 'semua' && $filter_warna !== $warna){
@@ -424,46 +427,27 @@ class Tes_hasil_operator extends Member_Controller {
                     if(preg_match('/\[([A-Z_]+)\]/', $log_str, $m_aksi)){
                         $aksi_kode = $m_aksi[1];
                     }
-                    $jalur_label = (strpos($log_str, 'KEMBALI KE LAN') === 0) ? 'Kembali ke LAN' : 'via Paket Data / Publik';
                     if($aksi_kode === 'LOGIN'){
-                        $aksi_terakhir = 'Login '.$jalur_label;
+                        $aksi_terakhir = 'Login';
                     }elseif($aksi_kode === 'MULAI_TES'){
-                        $aksi_terakhir = 'Mulai Tes '.$jalur_label;
+                        $aksi_terakhir = 'Mulai Tes';
                     }elseif($aksi_kode === 'JAWAB'){
-                        $aksi_terakhir = 'Simpan Jawaban '.$jalur_label;
+                        $aksi_terakhir = 'Simpan Jawaban';
                     }elseif($aksi_kode === 'SELESAI'){
-                        $aksi_terakhir = 'Klik Selesai Ujian '.$jalur_label;
+                        $aksi_terakhir = 'Klik Selesai Ujian';
                     }elseif($aksi_kode === 'LOGOUT'){
-                        $aksi_terakhir = 'Logout '.$jalur_label;
+                        $aksi_terakhir = 'Logout';
+                    }elseif(strpos($log_str, 'TERPUTUS ') === 0){
+                        $aksi_terakhir = 'Sinyal Terputus';
+                    }elseif(strpos($log_str, 'KEMBALI KE LAN') === 0){
+                        $aksi_terakhir = 'Kembali Terhubung';
                     }else{
-                        $aksi_terakhir = 'Aktivitas Jaringan ('.$jalur_label.')';
+                        $aksi_terakhir = 'Aktivitas Terakhir';
                     }
                     if($sesi && $status_kode === 'selesai' && $aksi_kode !== 'SELESAI'){
                         $aksi_terakhir .= ' • Sesi Selesai';
                     }
                 }
-            }
-
-            $anomali_count = $ulog ? (int)$ulog['count'] : 0;
-            $anomali_pub = $ulog ? (int)$ulog['pub_count'] : 0;
-            $anomali_kembali = $ulog ? (int)$ulog['kembali_count'] : 0;
-            $anomali_summary = '';
-            if($anomali_count > 0){
-                $rincian = array();
-                if($anomali_pub > 0){
-                    $rincian[] = $anomali_pub.'x Paket Data';
-                }
-                if($anomali_kembali > 0){
-                    $rincian[] = $anomali_kembali.'x Kembali LAN';
-                }
-                $anomali_summary = $anomali_count.'x Pindah/Keluar Jalur'.(!empty($rincian) ? ' ('.implode(', ', $rincian).')' : '');
-            }
-
-            $catatan_log = '';
-            if($ulog && !empty($ulog['last_log'])){
-                $catatan_log = $ulog['last_ts'].' — '.$ulog['last_log'];
-            }elseif($sesi && (int)$sesi->soal_pub_count > 0){
-                $catatan_log = 'Tercatat '.(int)$sesi->soal_pub_count.' jawaban dikirim lewat jalur Paket Data/Publik.';
             }
 
             $items[] = array(
@@ -474,19 +458,17 @@ class Tes_hasil_operator extends Member_Controller {
                 'ruang'           => !empty($u->user_detail) ? (string)$u->user_detail : '-',
                 'warna'           => $warna,
                 'badge_label'     => $badge_label,
-                'ip'              => $ip_display,
-                'jalur'           => $jalur_teks,
                 'status_ujian'    => $status_ujian,
                 'status_kode'     => $status_kode,
+                'selesai'         => $selesai ? 1 : 0,
                 'tes_nama'        => $tes_nama,
-                'progres'         => $progres_teks,
+                'durasi_menit'    => $durasi_menit,
+                'putus_count'     => $putus_count,
+                'putus_max_detik' => $putus_max_detik,
                 'waktu_mulai'     => $waktu_mulai,
                 'waktu_aktivitas' => $waktu_aktivitas,
                 'jam_kejadian'    => $jam_kejadian,
                 'aksi_terakhir'   => $aksi_terakhir,
-                'anomali_count'   => $anomali_count,
-                'anomali_summary' => $anomali_summary,
-                'catatan_log'     => $catatan_log,
                 'sort_priority'   => $sort_priority,
                 'terputus'        => $terputus,
                 'terputus_sejak'  => $terputus_sejak,
