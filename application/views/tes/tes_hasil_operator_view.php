@@ -311,13 +311,13 @@
                     </div>
 
                     <input type="hidden" id="filter-ruang" value="">
-                    <input type="hidden" id="filter-warna" value="masalah">
+                    <input type="hidden" id="filter-warna" value="semua">
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Ringkasan 4 Kartu Warna (Tersembunyi sebelum pilih ruang; Hijau & Belum cukup angka hitungan) -->
+    <!-- Ringkasan 4 Kartu Warna (Tersembunyi sebelum pilih ruang; klik kartu = filter warna, klik lagi = kembali tampil semua) -->
     <div id="wadah-ringkasan" style="display:none;">
         <div class="pengawas-summary-grid">
             <div class="pengawas-stat-card stat-merah" onclick="set_filter_warna('merah')" id="card-stat-merah" title="Klik untuk menampilkan siswa yang putus >30 detik atau putus 3x+">
@@ -332,15 +332,15 @@
                 <div class="pengawas-stat-num text-success" id="jml-hijau">0</div>
                 <div class="pengawas-stat-label"><i class="fa fa-check-circle text-success"></i> HIJAU (Aman)</div>
             </div>
-            <div class="pengawas-stat-card stat-belum" onclick="set_filter_warna('belum')" id="card-stat-belum" title="Angka siswa yang belum mulai mengerjakan di ruang ini">
+            <div class="pengawas-stat-card stat-belum" onclick="set_filter_warna('belum')" id="card-stat-belum" title="Angka siswa yang belum login di ruang ini">
                 <div class="pengawas-stat-num text-muted" id="jml-belum">0</div>
-                <div class="pengawas-stat-label"><i class="fa fa-clock-o text-muted"></i> BELUM MULAI (<span id="jml-total">0</span> Total)</div>
+                <div class="pengawas-stat-label"><i class="fa fa-clock-o text-muted"></i> BELUM LOGIN (<span id="jml-total">0</span> Total)</div>
             </div>
         </div>
         <div id="bar-mode-pantau" style="margin-bottom:10px; font-size:12.5px; color:#374151; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <span id="teks-mode-pantau"><i class="fa fa-eye text-danger"></i> Menampilkan <b>Kuning &amp; Merah saja</b> (fokus sinyal putus).</span>
-            <button type="button" id="btn-reset-mode" class="btn btn-xs btn-default" onclick="set_filter_warna('masalah')" style="display:none;">
-                <i class="fa fa-undo"></i> Kembali ke Merah &amp; Kuning
+            <span id="teks-mode-pantau"><i class="fa fa-eye text-success"></i> Menampilkan <b>Semua Siswa</b> (merah &amp; kuning paling atas).</span>
+            <button type="button" id="btn-reset-mode" class="btn btn-xs btn-default" onclick="set_filter_warna('semua')" style="display:none;">
+                <i class="fa fa-undo"></i> Tampilkan Semua Siswa
             </button>
         </div>
     </div>
@@ -386,7 +386,8 @@
         $('#wadah-tombol-segarkan').show();
 
         retryAwalDone = false;
-        $('#filter-warna').val('masalah');
+        // (1 Des 2026, perintah Beng) Saat ruang diklik, tampilkan SEMUA siswa.
+        $('#filter-warna').val('semua');
         update_mode_banner();
         muat_data_pantau(true);
     }
@@ -394,8 +395,11 @@
     function update_mode_banner(){
         var aktif = $('#filter-warna').val();
         $('.pengawas-stat-card').removeClass('active-filter');
-        if(aktif === 'masalah'){
-            $('#teks-mode-pantau').html('<i class="fa fa-eye text-danger"></i> Menampilkan <b>Kuning &amp; Merah saja</b> (Hijau &amp; Belum Mulai ditampilkan sebagai angka ringkasan).');
+        if(aktif === 'semua'){
+            $('#teks-mode-pantau').html('<i class="fa fa-eye text-success"></i> Menampilkan <b>Semua Siswa</b> (merah &amp; kuning paling atas, abu-abu paling bawah).');
+            $('#btn-reset-mode').hide();
+        }else if(aktif === 'masalah'){
+            $('#teks-mode-pantau').html('<i class="fa fa-eye text-danger"></i> Menampilkan <b>Kuning &amp; Merah saja</b> (Hijau &amp; Belum Login ditampilkan sebagai angka ringkasan).');
             $('#btn-reset-mode').hide();
         }else if(aktif === 'merah'){
             $('#card-stat-merah').addClass('active-filter');
@@ -411,7 +415,7 @@
             $('#btn-reset-mode').show();
         }else if(aktif === 'belum'){
             $('#card-stat-belum').addClass('active-filter');
-            $('#teks-mode-pantau').html('<i class="fa fa-filter text-muted"></i> Filter aktif: <b>BELUM MULAI saja</b>.');
+            $('#teks-mode-pantau').html('<i class="fa fa-filter text-muted"></i> Filter aktif: <b>BELUM LOGIN saja</b>.');
             $('#btn-reset-mode').show();
         }
     }
@@ -421,15 +425,23 @@
         if(ruang === ''){
             return;
         }
+        // (1 Des 2026) Mode lintas-ruang admin: hanya Merah & Kuning. 'semua'
+        // di mode ini artinya 'masalah' (semua yang bermasalah).
+        if(ruang === 'semua_masalah' && warna === 'semua'){
+            warna = 'masalah';
+        }
         if(ruang === 'semua_masalah' && (warna === 'hijau' || warna === 'belum')){
             if(typeof notify_info === 'function'){
                 notify_info('Mode "Semua Ruang" hanya menampilkan kartu Merah & Kuning agar ringan. Ketuk Ganti Ruang untuk melihat Hijau/Belum per ruang.');
             }
             return;
         }
+        // Klik kartu filter yang sedang aktif = kembali ke tampilan default
+        // (semua siswa per ruang; 'masalah' di mode lintas-ruang).
         var cur = $('#filter-warna').val();
-        if(cur === warna && warna !== 'masalah'){
-            $('#filter-warna').val('masalah');
+        var kembali = (ruang === 'semua_masalah') ? 'masalah' : 'semua';
+        if(cur === warna && warna !== kembali){
+            $('#filter-warna').val(kembali);
         }else{
             $('#filter-warna').val(warna);
         }
@@ -509,7 +521,13 @@
                 var modeWarna = $('#filter-warna').val();
 
                 if(items.length === 0){
-                    if(modeWarna === 'masalah'){
+                    if(modeWarna === 'semua'){
+                        $('#wadah-daftar-siswa').html(
+                            '<div class="box box-solid"><div class="box-body text-center text-muted" style="padding:20px;">' +
+                            '<i class="fa fa-info-circle"></i> Tidak ada peserta di ruang ini.' +
+                            '</div></div>'
+                        );
+                    }else if(modeWarna === 'masalah'){
                         $('#wadah-daftar-siswa').html(
                             '<div class="callout callout-success" style="margin-bottom:0;">' +
                             '<i class="fa fa-check-circle"></i> <b>Ruang Aman (0 Merah, 0 Kuning):</b> Tidak ada siswa yang sinyalnya putus di ruang ini. ' +

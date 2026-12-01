@@ -88,9 +88,11 @@ class Tes_hasil_operator extends Member_Controller {
         $ruang  = trim((string)$this->input->get('ruang', TRUE));
         $group  = trim((string)$this->input->get('group', TRUE));
         $tes_id = trim((string)$this->input->get('tes', TRUE));
-        $filter_warna = trim((string)$this->input->get('warna', TRUE)); // masalah | semua | merah | kuning | hijau | belum
+        $filter_warna = trim((string)$this->input->get('warna', TRUE)); // semua | masalah | merah | kuning | hijau | belum
         if($filter_warna === ''){
-            $filter_warna = 'masalah';
+            // (1 Des 2026, perintah Beng) Default: tampilkan SEMUA siswa saat
+            // ruang diklik (merah/kuning otomatis paling atas lewat sort).
+            $filter_warna = 'semua';
         }
         $search = trim((string)$this->input->get('q', TRUE));
 
@@ -332,11 +334,12 @@ class Tes_hasil_operator extends Member_Controller {
             // Warna lama (merah = link publik, kuning = pernah pindah jaringan) DIHAPUS:
             // siswa hanya tahu 10.10.10.10 sehingga tidak pernah merah lewat jalur itu.
             // Putus dihitung HANYA setelah siswa masuk halaman kerja soal (ada sesi hari
-            // ini); sebelum mulai = hijau, log kosong.
+            // ini); sebelum mulai (belum login) = ABU-ABU, log kosong.
             // HIJAU: 0x putus. KUNING: putus 1-2x (tiap putus <= 30 dtk).
             // MERAH: satu putus > 30 dtk, ATAU putus >= 3x.
+            // ABU-ABU: belum login (tanpa sesi hari ini).
             // Prioritas pengurutan: 1 = MERAH, 2 = KUNING, 3 = HIJAU (Berjalan),
-            // 4 = HIJAU (Selesai), 5 = HIJAU (Belum Mulai)
+            // 4 = HIJAU (Selesai), 5 = ABU-ABU (Belum Login)
             $putus_count = $ulog ? (int)$ulog['terputus_count'] : 0;
             $putus_max_detik = $ulog ? (int)$ulog['terputus_max'] : 0;
             $terputus = 0;
@@ -368,8 +371,9 @@ class Tes_hasil_operator extends Member_Controller {
             }
 
             if(!$sesi){
-                $warna = 'hijau';
-                $badge_label = 'BELUM MULAI';
+                // (1 Des 2026, perintah Beng) Belum login = kartu ABU-ABU.
+                $warna = 'belum';
+                $badge_label = 'BELUM LOGIN';
                 $sort_priority = 5;
             }elseif($putus_count >= 3 || $putus_max_detik > 30){
                 $warna = 'merah';
@@ -389,9 +393,10 @@ class Tes_hasil_operator extends Member_Controller {
             if(isset($summary[$warna])){
                 $summary[$warna]++;
             }
-            if($status_kode === 'belum'){
-                $summary['belum']++;
-            }
+            // (1 Des 2026) 'belum' JANGAN dihitung dua kali: siswa tanpa sesi
+            // sudah berwarna 'belum', jadi $summary[$warna]++ di atas sudah
+            // menghitungnya tepat sekali. Blok if(status_kode==='belum') lama
+            // dihapus karena akan menggandakan angka BELUM LOGIN.
             if($warna === 'merah' || $warna === 'kuning'){
                 $summary['masalah']++;
             }
@@ -399,14 +404,15 @@ class Tes_hasil_operator extends Member_Controller {
                 $summary['terputus']++;
             }
 
-            // Default: utamakan Kuning & Merah saja (Hijau & Belum cukup angka ringkasan).
-            // Jika pengawas sedang mengetik pencarian nama/NISN, tampilkan siswa yang dicari walaupun Hijau/Belum.
+            // Default (1 Des 2026, perintah Beng): tampilkan SEMUA siswa saat ruang
+            // diklik; merah & kuning otomatis paling atas lewat sort_priority.
+            // Jika pengawas sedang mengetik pencarian nama/NISN, tampilkan siswa yang dicari.
             if($filter_warna === 'masalah'){
                 if($search === '' && $warna !== 'merah' && $warna !== 'kuning' && !$terputus){
                     continue;
                 }
             }elseif($filter_warna === 'belum'){
-                // Belum mulai = status, bukan warna (warna mereka hijau)
+                // Belum login = warna abu-abu (tanpa sesi); status_kode 'belum' = tanpa sesi.
                 if($status_kode !== 'belum'){
                     continue;
                 }
@@ -509,7 +515,7 @@ class Tes_hasil_operator extends Member_Controller {
             );
         }
 
-        // Urutkan: Merah (1) -> Kuning (2) -> Hijau Berjalan (3) -> Hijau Selesai (4) -> Belum (5), lalu Abjad Nama
+        // Urutkan: Merah (1) -> Kuning (2) -> Hijau Berjalan (3) -> Hijau Selesai (4) -> Abu-abu Belum Login (5), lalu Abjad Nama
         usort($items, function($a, $b){
             if($a['sort_priority'] !== $b['sort_priority']){
                 return $a['sort_priority'] - $b['sort_priority'];
