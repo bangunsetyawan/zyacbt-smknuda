@@ -18,6 +18,17 @@ class Tes_hasil_operator extends Member_Controller {
 
 		parent::cek_akses($this->kode_menu);
 	}
+
+    /**
+     * Format tanggal+jam singkat Indonesia untuk Pantau Ruang.
+     * Contoh: "1 Des 06:48:07". Dipakai agar pengawas tahu tanggal
+     * kejadian, bukan hanya jam (1 Des 2026, perintah Beng).
+     */
+    private function tgl_jam_indo($ts_int){
+        $bulan = array(1=>'Jan',2=>'Feb',3=>'Mar',4=>'Apr',5=>'Mei',6=>'Jun',7=>'Jul',8=>'Agu',9=>'Sep',10=>'Okt',11=>'Nov',12=>'Des');
+        $m = (int)date('n', $ts_int);
+        return date('j', $ts_int).' '.$bulan[$m].' '.date('H:i:s', $ts_int);
+    }
 	
     public function index($page=null, $id=null){
         $data['kode_menu'] = $this->kode_menu;
@@ -221,7 +232,7 @@ class Tes_hasil_operator extends Member_Controller {
                             'terputus_max' => 0,
                             'selesai_ts' => null,
                             'last_log' => $lg->log,
-                            'last_ts' => date('H:i:s', strtotime($lg->ts)),
+                            'last_ts' => $this->tgl_jam_indo(strtotime($lg->ts)),
                             'last_ts_raw' => $lg->ts
                         );
                     }
@@ -265,9 +276,10 @@ class Tes_hasil_operator extends Member_Controller {
             // Status & Durasi Ujian (Tanpa menampilkan Nilai/Skor)
             // Selesai = siswa menekan tombol "tes selesai" (tesuser_status 4).
             $status_ujian = 'Belum Mulai';
-            $status_kode = 'belum'; // berjalan | selesai | belum
+            $status_kode = 'belum'; // berjalan | selesai | belum | terputus
             $selesai = false;
             $durasi_menit = null;
+            $sisa_mnt = null;
             $tes_nama = '-';
             $progres_teks = 'Belum membuka soal';
             $waktu_mulai = '-';
@@ -279,8 +291,8 @@ class Tes_hasil_operator extends Member_Controller {
                 $total_soal = (int)$sesi->total_soal;
                 $waktu_mulai = date('H:i', strtotime($sesi->tesuser_creation_time));
                 $waktu_aktivitas = !empty($sesi->last_answer_time)
-                    ? date('H:i:s', strtotime($sesi->last_answer_time))
-                    : date('H:i:s', strtotime($sesi->tesuser_creation_time));
+                    ? $this->tgl_jam_indo(strtotime($sesi->last_answer_time))
+                    : $this->tgl_jam_indo(strtotime($sesi->tesuser_creation_time));
 
                 $batas_dt = new DateTime($sesi->tesuser_creation_time);
                 $batas_dt->modify('+'.(int)$sesi->tes_duration_time.' minutes');
@@ -334,12 +346,24 @@ class Tes_hasil_operator extends Member_Controller {
                 $ping_umur_detik = time() - strtotime($sesi->tesuser_last_ping);
                 if($ping_umur_detik > 15){
                     $terputus = 1;
-                    $terputus_sejak = date('H:i:s', strtotime($sesi->tesuser_last_ping));
+                    $terputus_sejak = $this->tgl_jam_indo(strtotime($sesi->tesuser_last_ping));
                     // Putus sedang berjalan (belum ada log TERPUTUS karena belum nyambung lagi)
                     $putus_count += 1;
                     if($ping_umur_detik > $putus_max_detik){
                         $putus_max_detik = $ping_umur_detik;
                     }
+                }
+            }
+
+            // (1 Des 2026, perintah Beng) Kalau siswa sedang TERPUTUS (tidak ada
+            // heartbeat >15 dtk), jangan tampilkan "Berjalan" seolah masih
+            // mengerjakan. Status jadi "Terputus" dan durasi dihitung sampai
+            // heartbeat terakhir (waktu kerja sebenarnya), bukan sampai sekarang.
+            if($terputus && $status_kode === 'berjalan'){
+                $status_ujian = 'Terputus' . ($sisa_mnt !== null ? ' (Sisa '.$sisa_mnt.' mnt)' : '');
+                $status_kode = 'terputus';
+                if(!empty($sesi->tesuser_last_ping)){
+                    $durasi_menit = max(0, (int)floor((strtotime($sesi->tesuser_last_ping) - $mulai_int) / 60));
                 }
             }
 
@@ -399,14 +423,14 @@ class Tes_hasil_operator extends Member_Controller {
                 $t_mulai_int = strtotime($sesi->tesuser_creation_time);
                 if($t_mulai_int > $latest_ts_int){
                     $latest_ts_int = $t_mulai_int;
-                    $jam_kejadian = date('H:i:s', $t_mulai_int);
+                    $jam_kejadian = $this->tgl_jam_indo($t_mulai_int);
                     $aksi_terakhir = 'Mulai Tes ('.$tes_nama.')';
                 }
                 if(!empty($sesi->last_answer_time)){
                     $t_ans_int = strtotime($sesi->last_answer_time);
                     if($t_ans_int >= $latest_ts_int){
                         $latest_ts_int = $t_ans_int;
-                        $jam_kejadian = date('H:i:s', $t_ans_int);
+                        $jam_kejadian = $this->tgl_jam_indo($t_ans_int);
                         $aksi_terakhir = ($status_kode === 'selesai')
                             ? 'Selesai / Kirim Jawaban Terakhir ('.$terjawab.'/'.$total_soal.' soal)'
                             : 'Simpan Jawaban ('.$terjawab.'/'.$total_soal.' soal terjawab)';
@@ -421,7 +445,7 @@ class Tes_hasil_operator extends Member_Controller {
                 $t_log_int = strtotime($ulog['last_ts_raw']);
                 if($t_log_int >= $latest_ts_int){
                     $latest_ts_int = $t_log_int;
-                    $jam_kejadian = date('H:i:s', $t_log_int);
+                    $jam_kejadian = $this->tgl_jam_indo($t_log_int);
                     $log_str = (string)$ulog['last_log'];
                     $aksi_kode = '';
                     if(preg_match('/\[([A-Z_]+)\]/', $log_str, $m_aksi)){
@@ -450,12 +474,21 @@ class Tes_hasil_operator extends Member_Controller {
                 }
             }
 
+            // (1 Des 2026) Normalisasi nama ruang: user_detail di DB sudah
+            // "Ruang 1", jadi jangan tambah awalan "Ruang " lagi di view.
+            $ruang_teks = trim((string)$u->user_detail);
+            if($ruang_teks === ''){
+                $ruang_teks = '-';
+            }elseif(stripos($ruang_teks, 'ruang') !== 0){
+                $ruang_teks = 'Ruang '.$ruang_teks;
+            }
+
             $items[] = array(
                 'user_id'         => $uid,
                 'username'        => $uname,
                 'nama'            => stripslashes((string)$u->user_firstname),
                 'kelas'           => !empty($u->grup_nama) ? (string)$u->grup_nama : '-',
-                'ruang'           => !empty($u->user_detail) ? (string)$u->user_detail : '-',
+                'ruang'           => $ruang_teks,
                 'warna'           => $warna,
                 'badge_label'     => $badge_label,
                 'status_ujian'    => $status_ujian,

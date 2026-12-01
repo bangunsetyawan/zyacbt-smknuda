@@ -368,6 +368,13 @@
             .replace(/'/g, '&#039;');
     }
 
+    // Format lama putus: detik kalau < 60 dtk, menit kalau >= 60 dtk (1 Des 2026).
+    function format_lama_putus(detik){
+        detik = parseInt(detik, 10) || 0;
+        if(detik < 60) return detik + ' detik';
+        return Math.floor(detik / 60) + ' mnt';
+    }
+
     function pilih_ruang(btnEl){
         var $btn = $(btnEl);
         var ruang = $btn.data('ruang') || '';
@@ -540,6 +547,8 @@
                     var statusBadge = '<span class="label label-default">' + esc_html(it.status_ujian) + '</span>';
                     if(it.status_kode === 'berjalan'){
                         statusBadge = '<span class="label label-warning"><i class="fa fa-clock-o"></i> ' + esc_html(it.status_ujian) + '</span>';
+                    }else if(it.status_kode === 'terputus'){
+                        statusBadge = '<span class="label label-danger"><i class="fa fa-unlink"></i> ' + esc_html(it.status_ujian) + '</span>';
                     }else if(it.status_kode === 'selesai'){
                         statusBadge = '<span class="label label-success"><i class="fa fa-check"></i> ' + esc_html(it.status_ujian) + '</span>';
                     }
@@ -556,7 +565,7 @@
                                 + '<div class="siswa-identitas">'
                                     + esc_html(it.username)
                                     + ' &bull; ' + esc_html(it.kelas)
-                                    + ' &bull; Ruang ' + esc_html(it.ruang)
+                                    + ' &bull; ' + esc_html(it.ruang)
                                 + '</div>'
                             + '</div>'
                             + '<div style="text-align:right;">'
@@ -576,7 +585,7 @@
                         + '</div>';
 
                     if(it.putus_count > 0){
-                        html += '<div class="siswa-log-alert"><i class="fa fa-unlink"></i> Putus ' + esc_html(it.putus_count) + 'x, terlama ' + esc_html(it.putus_max_detik) + ' detik.</div>';
+                        html += '<div class="siswa-log-alert"><i class="fa fa-unlink"></i> Putus ' + esc_html(it.putus_count) + 'x, terlama ' + format_lama_putus(it.putus_max_detik) + '.</div>';
                     }
 
                     html += '</div>';
