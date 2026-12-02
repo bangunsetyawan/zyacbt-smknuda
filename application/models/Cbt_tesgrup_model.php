@@ -91,6 +91,14 @@ class Cbt_tesgrup_model extends CI_Model{
                  ->order_by('tes_begin_time ASC, tes_nama ASC');
         return $this->db->get();
 	}
+
+	function get_jadwal_hari_ini_all(){
+		$today = date('Y-m-d');
+		$this->db->where('(DATE(tes_begin_time)<="'.$today.'" AND DATE(tes_end_time)>="'.$today.'")')
+                 ->from('cbt_tes')
+                 ->order_by('tes_begin_time ASC, tes_nama ASC');
+        return $this->db->get();
+	}
     
     function get_datatable_count($grup_id){
 		$now = date('Y-m-d H:i:s');

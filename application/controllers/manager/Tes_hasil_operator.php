@@ -38,11 +38,13 @@ class Tes_hasil_operator extends Member_Controller {
 
         // 1. Daftar Ruang untuk Kartu Ruang (dari cbt_user.user_detail / Keterangan)
         $ruang_list = array();
-        $q_ruang = $this->db->select('user_detail, COUNT(*) AS jml')
-                            ->from('cbt_user')
-                            ->where('user_detail IS NOT NULL', null, false)
-                            ->where("TRIM(user_detail) !=", '')
-                            ->group_by('user_detail')
+        $q_ruang = $this->db->select('u.user_detail, COUNT(*) AS jml')
+                            ->from('cbt_user u')
+                            ->join('cbt_user_grup g', 'g.grup_id = u.user_grup_id', 'left')
+                            ->where("UPPER(TRIM(COALESCE(g.grup_nama, ''))) !=", 'PROKTOR')
+                            ->where('u.user_detail IS NOT NULL', null, false)
+                            ->where("TRIM(u.user_detail) !=", '')
+                            ->group_by('u.user_detail')
                             ->get();
         if($q_ruang->num_rows() > 0){
             $raw_rooms = $q_ruang->result();
@@ -60,8 +62,11 @@ class Tes_hasil_operator extends Member_Controller {
                 }
             }
         }
-        $jml_tanpa_ruang = (int)$this->db->where("(user_detail IS NULL OR TRIM(user_detail) = '')", null, false)
-                                         ->count_all_results('cbt_user');
+        $jml_tanpa_ruang = (int)$this->db->from('cbt_user u')
+                                         ->join('cbt_user_grup g', 'g.grup_id = u.user_grup_id', 'left')
+                                         ->where("UPPER(TRIM(COALESCE(g.grup_nama, ''))) !=", 'PROKTOR')
+                                         ->where("(u.user_detail IS NULL OR TRIM(u.user_detail) = '')", null, false)
+                                         ->count_all_results();
         if($jml_tanpa_ruang > 0){
             $ruang_list[] = array(
                 'kode'   => '__tanpa_ruang__',
@@ -129,7 +134,8 @@ class Tes_hasil_operator extends Member_Controller {
         // Ambil daftar siswa sesuai filter ruang
         $this->db->select('u.user_id, u.user_name, u.user_firstname, u.user_detail, u.user_ip, u.user_login, u.user_login_date, g.grup_nama')
                  ->from('cbt_user u')
-                 ->join('cbt_user_grup g', 'g.grup_id = u.user_grup_id', 'left');
+                 ->join('cbt_user_grup g', 'g.grup_id = u.user_grup_id', 'left')
+                 ->where("UPPER(TRIM(COALESCE(g.grup_nama, ''))) !=", 'PROKTOR');
 
         if($ruang === '__tanpa_ruang__'){
             $this->db->where("(u.user_detail IS NULL OR TRIM(u.user_detail) = '')", null, false);
