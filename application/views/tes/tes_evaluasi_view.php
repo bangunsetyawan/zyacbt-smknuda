@@ -222,72 +222,13 @@
 
 <!-- Main content -->
 <section class="content">
-    <!-- 4 Kartu Ringkasan Progres (Klik untuk filter status) -->
-    <div class="ev-stat-grid">
-        <div class="ev-stat-card card-ungraded is-active" id="card-filter-belum" onclick="pilihStatusKoreksi('belum')" title="Klik untuk menampilkan jawaban yang belum dikoreksi">
-            <div>
-                <div class="ev-stat-label">Perlu Dikoreksi</div>
-                <div class="ev-stat-num" id="stat-belum">0</div>
-            </div>
-            <div class="ev-stat-icon" style="background:#fef3c7; color:#d97706;">
-                <i class="fa fa-hourglass-half"></i>
-            </div>
-        </div>
-        <div class="ev-stat-card card-graded" id="card-filter-sudah" onclick="pilihStatusKoreksi('sudah')" title="Klik untuk menampilkan jawaban yang sudah dinilai">
-            <div>
-                <div class="ev-stat-label">Sudah Dikoreksi</div>
-                <div class="ev-stat-num" id="stat-sudah">0</div>
-            </div>
-            <div class="ev-stat-icon" style="background:#d1fae5; color:#059669;">
-                <i class="fa fa-check-circle"></i>
-            </div>
-        </div>
-        <div class="ev-stat-card card-all" id="card-filter-semua" onclick="pilihStatusKoreksi('semua')" title="Klik untuk menampilkan semua jawaban terisi (Belum + Sudah)">
-            <div>
-                <div class="ev-stat-label">Semua Jawaban Terisi</div>
-                <div class="ev-stat-num" id="stat-terisi">0</div>
-            </div>
-            <div class="ev-stat-icon" style="background:#e0e7ff; color:#4f46e5;">
-                <i class="fa fa-file-text-o"></i>
-            </div>
-        </div>
-        <div class="ev-stat-card card-empty" id="card-filter-kosong" onclick="pilihStatusKoreksi('kosong')" title="Klik untuk menampilkan lembar esai yang dikosongkan siswa">
-            <div>
-                <div class="ev-stat-label">Tidak Dijawab / Kosong</div>
-                <div class="ev-stat-num" id="stat-kosong">0</div>
-            </div>
-            <div class="ev-stat-icon" style="background:#f1f5f9; color:#64748b;">
-                <i class="fa fa-minus-circle"></i>
-            </div>
-        </div>
-    </div>
-
-    <!-- Bar Progres Koreksi & Pintasan ke Hasil Tes -->
-    <div class="ev-progress-wrap">
-        <div style="font-size:13px; font-weight:700; color:#334155;">
-            <i class="fa fa-tasks text-green"></i> Progres Koreksi: <span id="prog-text">0 / 0 Jawaban (0%)</span>
-            <span class="text-muted" style="font-weight:normal; margin-left:6px;" id="prog-siswa-info"></span>
-        </div>
-        <div class="ev-progress-bar-outer">
-            <div class="ev-progress-bar-inner" id="prog-bar"></div>
-        </div>
-        <div>
-            <a href="<?php echo site_url('manager/tes_hasil'); ?>" id="btn-goto-hasil" class="btn btn-info btn-xs">
-                <i class="fa fa-bar-chart"></i> Lihat Hasil Tes
-            </a>
-        </div>
-    </div>
-
-    <!-- Box Filter Koreksi -->
+    <!-- Box Filter Koreksi (Paling Atas) -->
     <div class="box box-primary" style="margin-bottom:14px;">
         <div class="box-header with-border" style="padding:8px 14px;">
             <h3 class="box-title" style="font-size:14px; font-weight:700;"><i class="fa fa-filter"></i> Filter &amp; Mode Koreksi Cepat</h3>
             <div class="box-tools pull-right">
-                <button type="button" class="btn btn-primary btn-xs" onclick="cetakJawabanEsai()" title="Pratinjau &amp; Cetak / Simpan PDF (Ctrl+P)">
+                <button type="button" class="btn btn-info btn-xs" onclick="cetakJawabanEsai()" title="Pratinjau &amp; Cetak / Simpan PDF (Ctrl+P)">
                     <i class="fa fa-print"></i> Cetak / PDF Esai
-                </button>
-                <button type="button" class="btn btn-default btn-xs" onclick="muatUlangSemua()" style="margin-left:4px;">
-                    <i class="fa fa-refresh"></i> Refresh Data
                 </button>
             </div>
         </div>
@@ -296,7 +237,7 @@
                 <div class="col-md-4 col-sm-6">
                     <div class="form-group" style="margin-bottom:8px;">
                         <label style="font-size:12px; margin-bottom:3px;">1. Pilih Jadwal Tes Esai</label>
-                        <select name="pilih-tes" id="pilih-tes" class="form-control input-sm">
+                        <select name="pilih-tes" id="pilih-tes" class="form-control input-sm" style="width:100%;">
                             <?php if(!empty($select_tes)){ echo $select_tes; } ?>
                         </select>
                     </div>
@@ -341,78 +282,154 @@
                     </div>
                 </div>
             </div>
-            <div class="row" style="margin-top:2px;">
+            <div class="row" style="margin-top:4px;">
                 <div class="col-md-5 col-sm-6">
                     <div class="input-group input-group-sm">
                         <span class="input-group-addon"><i class="fa fa-search"></i></span>
                         <input type="text" id="pilih-cari" class="form-control" placeholder="Cari nama siswa, username/NIS, atau kata di jawaban...">
                         <span class="input-group-btn">
-                            <button type="button" class="btn btn-default" onclick="$('#pilih-cari').val(''); refresh_table();" title="Bersihkan Pencarian"><i class="fa fa-times"></i></button>
+                            <button type="button" class="btn btn-default" onclick="$('#pilih-cari').val('');" title="Bersihkan Pencarian"><i class="fa fa-times"></i></button>
                         </span>
                     </div>
                 </div>
-                <div class="col-md-7 col-sm-6 text-right" style="padding-top:3px;">
-                    <label style="font-weight:normal; font-size:12.5px; margin-right:12px; cursor:pointer;" title="Jika dicentang, saat berada di tab Belum Dikoreksi baris yang sudah disimpan tidak langsung hilang sampai halaman di-refresh, atau otomatis lompat fokus ke kotak nilai di bawahnya">
-                        <input type="checkbox" id="chk-auto-next" checked> Tekan <b>Enter</b> / Klik Preset = Simpan &amp; Lompat ke Baris Berikutnya
+                <div class="col-md-7 col-sm-6 text-right" style="padding-top:2px;">
+                    <label style="font-weight:normal; font-size:12.5px; margin-right:12px; cursor:pointer;">
+                        <input type="checkbox" id="chk-auto-next" checked> <b>Enter</b> / Preset = Simpan &amp; Lanjut
                     </label>
+                    <button type="button" id="btn-tampilkan" class="btn btn-primary btn-sm" onclick="tampilkanData()" style="font-weight:700; min-width:120px;">
+                        <i class="fa fa-eye"></i> Tampilkan
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Tabel Daftar Jawaban Esai -->
-	<div class="row">
-        <div class="col-xs-12">
-			<div class="box box-success">
-				<div class="box-header with-border">
-					<h3 class="box-title" style="font-size:15px; font-weight:700;">
-                        <i class="fa fa-check-square-o"></i> Lembar Jawaban Esai Siswa
-                    </h3>
-                    <div class="box-tools pull-right">
-                        <button type="button" class="btn btn-default btn-sm" onclick="isiSemuaPenuhHalamanIni()" title="Isi kotak nilai yang masih kosong di halaman ini dengan nilai maksimal">
-                            <i class="fa fa-magic"></i> Isi Maksimal yang Kosong
-                        </button>
-                        <button type="button" class="btn btn-success btn-sm" id="btn-batch-save" onclick="simpanSemuaHalamanIni()" style="margin-left:6px; font-weight:700;">
-                            <i class="fa fa-save"></i> Simpan Semua Nilai Terisi di Halaman Ini
-                        </button>
-                    </div>
-				</div>
+    <!-- Placeholder Awal (Saat Belum Memilih Jadwal Tes) -->
+    <div id="ev-empty-placeholder" class="box box-default" style="text-align:center; padding:36px 20px; color:#64748b;">
+        <i class="fa fa-file-text-o" style="font-size:38px; color:#cbd5e1; margin-bottom:10px;"></i>
+        <h4 style="margin:6px 0; color:#334155; font-weight:700;">Belum Ada Jadwal Tes Esai Dipilih</h4>
+        <p style="margin:0; font-size:13px;">Silakan pilih <b>1. Jadwal Tes Esai</b> di atas, atur filter kelas/soal bila perlu, lalu klik tombol <b>Tampilkan</b>.</p>
+    </div>
 
-                <div class="box-body table-responsive">
-					<table id="table-jawaban" class="table table-bordered table-hover" style="width:100%;">
-						<thead>
-                            <tr>
-                                <th style="width:38px;" class="text-center">No.</th>
-                                <th style="width:200px;">Peserta &amp; Kelas</th>
-                                <th>Butir Soal &amp; Jawaban Siswa</th>
-                                <th style="width:240px;">Penilaian Cepat</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-					</table>                        
-				</div>
-                <div class="box-footer clearfix">
-                    <div class="pull-left text-muted" style="font-size:12.5px; padding-top:4px;">
-                        <i class="fa fa-lightbulb-o text-yellow"></i> <b>Tips Cepat:</b> Ketik angka nilai lalu tekan <code>Enter</code>, atau klik tombol <code>0</code> / <code>25%</code> / <code>50%</code> / <code>75%</code> / <code>Max</code> untuk langsung menyimpan dan pindah ke siswa berikutnya.
+    <!-- Kontainer Hasil (Tersembunyi sampai tombol Tampilkan diklik) -->
+    <div id="ev-content-area" style="display:none;">
+        <!-- 4 Kartu Ringkasan Progres (Klik untuk filter status) -->
+        <div class="ev-stat-grid">
+            <div class="ev-stat-card card-ungraded is-active" id="card-filter-belum" onclick="pilihStatusKoreksi('belum')" title="Klik untuk menampilkan jawaban yang belum dikoreksi">
+                <div>
+                    <div class="ev-stat-label">Perlu Dikoreksi</div>
+                    <div class="ev-stat-num" id="stat-belum">0</div>
+                </div>
+                <div class="ev-stat-icon" style="background:#fef3c7; color:#d97706;">
+                    <i class="fa fa-hourglass-half"></i>
+                </div>
+            </div>
+            <div class="ev-stat-card card-graded" id="card-filter-sudah" onclick="pilihStatusKoreksi('sudah')" title="Klik untuk menampilkan jawaban yang sudah dinilai">
+                <div>
+                    <div class="ev-stat-label">Sudah Dikoreksi</div>
+                    <div class="ev-stat-num" id="stat-sudah">0</div>
+                </div>
+                <div class="ev-stat-icon" style="background:#d1fae5; color:#059669;">
+                    <i class="fa fa-check-circle"></i>
+                </div>
+            </div>
+            <div class="ev-stat-card card-all" id="card-filter-semua" onclick="pilihStatusKoreksi('semua')" title="Klik untuk menampilkan semua jawaban terisi (Belum + Sudah)">
+                <div>
+                    <div class="ev-stat-label">Semua Jawaban Terisi</div>
+                    <div class="ev-stat-num" id="stat-terisi">0</div>
+                </div>
+                <div class="ev-stat-icon" style="background:#e0e7ff; color:#4f46e5;">
+                    <i class="fa fa-file-text-o"></i>
+                </div>
+            </div>
+            <div class="ev-stat-card card-empty" id="card-filter-kosong" onclick="pilihStatusKoreksi('kosong')" title="Klik untuk menampilkan lembar esai yang dikosongkan siswa">
+                <div>
+                    <div class="ev-stat-label">Tidak Dijawab / Kosong</div>
+                    <div class="ev-stat-num" id="stat-kosong">0</div>
+                </div>
+                <div class="ev-stat-icon" style="background:#f1f5f9; color:#64748b;">
+                    <i class="fa fa-minus-circle"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bar Progres Koreksi & Pintasan ke Hasil Tes -->
+        <div class="ev-progress-wrap">
+            <div style="font-size:13px; font-weight:700; color:#334155;">
+                <i class="fa fa-tasks text-green"></i> Progres Koreksi: <span id="prog-text">0 / 0 Jawaban (0%)</span>
+                <span class="text-muted" style="font-weight:normal; margin-left:6px;" id="prog-siswa-info"></span>
+            </div>
+            <div class="ev-progress-bar-outer">
+                <div class="ev-progress-bar-inner" id="prog-bar"></div>
+            </div>
+            <div>
+                <a href="<?php echo site_url('manager/tes_hasil'); ?>" id="btn-goto-hasil" class="btn btn-info btn-xs">
+                    <i class="fa fa-bar-chart"></i> Lihat Hasil Tes
+                </a>
+            </div>
+        </div>
+
+        <!-- Tabel Daftar Jawaban Esai -->
+        <div class="row">
+            <div class="col-xs-12">
+                <div class="box box-success">
+                    <div class="box-header with-border">
+                        <h3 class="box-title" style="font-size:15px; font-weight:700;">
+                            <i class="fa fa-check-square-o"></i> Lembar Jawaban Esai Siswa
+                        </h3>
+                        <div class="box-tools pull-right">
+                            <button type="button" class="btn btn-default btn-sm" onclick="isiSemuaPenuhHalamanIni()" title="Isi kotak nilai yang masih kosong di halaman ini dengan nilai maksimal">
+                                <i class="fa fa-magic"></i> Isi Maksimal yang Kosong
+                            </button>
+                            <button type="button" class="btn btn-success btn-sm" id="btn-batch-save" onclick="simpanSemuaHalamanIni()" style="margin-left:6px; font-weight:700;">
+                                <i class="fa fa-save"></i> Simpan Semua Nilai Terisi di Halaman Ini
+                            </button>
+                        </div>
                     </div>
-                    <div class="pull-right">
-                        <button type="button" class="btn btn-success btn-sm" onclick="simpanSemuaHalamanIni()" style="font-weight:700;">
-                            <i class="fa fa-save"></i> Simpan Semua Nilai Terisi di Halaman Ini
-                        </button>
+
+                    <div class="box-body table-responsive">
+                        <table id="table-jawaban" class="table table-bordered table-hover" style="width:100%;">
+                            <thead>
+                                <tr>
+                                    <th style="width:38px;" class="text-center">No.</th>
+                                    <th style="width:200px;">Peserta &amp; Kelas</th>
+                                    <th>Butir Soal &amp; Jawaban Siswa</th>
+                                    <th style="width:240px;">Penilaian Cepat</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>                        
+                    </div>
+                    <div class="box-footer clearfix">
+                        <div class="pull-left text-muted" style="font-size:12.5px; padding-top:4px;">
+                            <i class="fa fa-lightbulb-o text-yellow"></i> <b>Tips Cepat:</b> Ketik angka nilai lalu tekan <code>Enter</code>, atau klik tombol <code>0</code> / <code>25%</code> / <code>50%</code> / <code>75%</code> / <code>Max</code> untuk langsung menyimpan dan pindah ke siswa berikutnya.
+                        </div>
+                        <div class="pull-right">
+                            <button type="button" class="btn btn-success btn-sm" onclick="simpanSemuaHalamanIni()" style="font-weight:700;">
+                                <i class="fa fa-save"></i> Simpan Semua Nilai Terisi di Halaman Ini
+                            </button>
+                        </div>
                     </div>
                 </div>
-			</div>
+            </div>
         </div>
     </div>
 </section><!-- /.content -->
 
 <script type="text/javascript">
-    var searchTimer = null;
-    var lastTesForSoalList = null;
+    var lastTesForFilter = '';
+    var summaryXhr = null;
+    var summarySeq = 0;
+    var isTableInitialized = false;
 
     function cetakJawabanEsai(){
+        var tid = $('#pilih-tes').val();
+        if(!tid){
+            notify_error('Silakan pilih Jadwal Tes Esai terlebih dahulu sebelum mencetak PDF.');
+            return;
+        }
         var params = $.param({
-            tes: $('#pilih-tes').val(),
+            tes: tid,
             grup: $('#pilih-grup').val(),
             status_koreksi: $('#pilih-status').val(),
             soal_id: $('#pilih-soal').val(),
@@ -425,7 +442,7 @@
     function updateHasilLink(){
         var tid = $('#pilih-tes').val();
         var base = '<?php echo site_url("manager/tes_hasil"); ?>';
-        if(tid && tid !== 'semua'){
+        if(tid){
             $('#btn-goto-hasil').attr('href', base + '?tes_id=' + encodeURIComponent(tid));
         }else{
             $('#btn-goto-hasil').attr('href', base);
@@ -442,65 +459,154 @@
     }
 
     function pilihStatusKoreksi(statusVal){
+        if(!$('#pilih-tes').val()) return;
         $('#pilih-status').val(statusVal);
-        syncActiveStatCard();
-        refresh_table();
+        tampilkanData();
     }
 
-    function loadSummary(rebuildSoalDropdown){
+    function applyStatUI(res){
+        var s = (res && res.stat) ? res.stat : {};
+        var belum  = parseInt(s.belum_dikoreksi, 10) || 0;
+        var sudah  = parseInt(s.sudah_dikoreksi, 10) || 0;
+        var kosong = parseInt(s.jawaban_kosong, 10) || 0;
+        var terisi = belum + sudah;
+        var siswa  = parseInt(s.total_siswa, 10) || 0;
+
+        $('#stat-belum').text(belum);
+        $('#stat-sudah').text(sudah);
+        $('#stat-terisi').text(terisi);
+        $('#stat-kosong').text(kosong);
+
+        var pct = terisi > 0 ? Math.round((sudah / terisi) * 100) : 0;
+        $('#prog-text').text(sudah + ' / ' + terisi + ' Jawaban Terisi (' + pct + '%)');
+        $('#prog-siswa-info').text(siswa > 0 ? '• ' + siswa + ' Siswa mengikuti tes' : '');
+        $('#prog-bar').css('width', pct + '%');
+    }
+
+    function rebuildFilterDropdowns(res, resetValues){
+        var prevGrup = resetValues ? 'semua' : $('#pilih-grup').val();
+        var gOpts = '<option value="semua">Semua Kelas</option>';
+        var gList = (res && res.grup_list) ? res.grup_list : [];
+        for(var g = 0; g < gList.length; g++){
+            var gi = gList[g];
+            gOpts += '<option value="' + gi.grup_id + '">' + $('<div>').text(gi.grup_nama).html() + ' (' + gi.jml_siswa + ' siswa)</option>';
+        }
+        $('#pilih-grup').html(gOpts);
+        if(prevGrup && $('#pilih-grup option[value="' + prevGrup + '"]').length > 0){
+            $('#pilih-grup').val(prevGrup);
+        }else{
+            $('#pilih-grup').val('semua');
+        }
+
+        var prevSoal = resetValues ? 'semua' : $('#pilih-soal').val();
+        var opts = '<option value="semua">Semua Nomor Soal</option>';
+        var list = (res && res.soal_list) ? res.soal_list : [];
+        for(var i = 0; i < list.length; i++){
+            var item = list[i];
+            var tag = item.belum > 0 ? ' (' + item.belum + ' belum)' : ' (Selesai)';
+            opts += '<option value="' + item.soal_id + '">Soal #' + item.nomor + tag + ' — ' + $('<div>').text(item.cuplikan).html() + '</option>';
+        }
+        $('#pilih-soal').html(opts);
+        if(prevSoal && $('#pilih-soal option[value="' + prevSoal + '"]').length > 0){
+            $('#pilih-soal').val(prevSoal);
+        }else{
+            $('#pilih-soal').val('semua');
+        }
+    }
+
+    function loadSummary(rebuildDropdowns, resetDropdownValues, onDone){
         var tes  = $('#pilih-tes').val();
-        var grup = $('#pilih-grup').val();
+        var grup = resetDropdownValues ? 'semua' : $('#pilih-grup').val();
         updateHasilLink();
 
-        $.getJSON('<?php echo site_url($url."/get_summary"); ?>', { tes: tes, grup: grup }, function(res){
-            if(!res || res.status != 1) return;
-            var s = res.stat || {};
-            var belum  = parseInt(s.belum_dikoreksi, 10) || 0;
-            var sudah  = parseInt(s.sudah_dikoreksi, 10) || 0;
-            var kosong = parseInt(s.jawaban_kosong, 10) || 0;
-            var terisi = belum + sudah;
-            var siswa  = parseInt(s.total_siswa, 10) || 0;
+        if(!tes){
+            if(typeof onDone === 'function') onDone();
+            return;
+        }
 
-            $('#stat-belum').text(belum);
-            $('#stat-sudah').text(sudah);
-            $('#stat-terisi').text(terisi);
-            $('#stat-kosong').text(kosong);
+        if(summaryXhr && summaryXhr.readyState !== 4){
+            summaryXhr.abort();
+        }
+        var mySeq = ++summarySeq;
 
-            var pct = terisi > 0 ? Math.round((sudah / terisi) * 100) : 0;
-            $('#prog-text').text(sudah + ' / ' + terisi + ' Jawaban Terisi (' + pct + '%)');
-            $('#prog-siswa-info').text(siswa > 0 ? '• ' + siswa + ' Siswa mengikuti tes' : '');
-            $('#prog-bar').css('width', pct + '%');
-
-            if(rebuildSoalDropdown || lastTesForSoalList !== tes){
-                lastTesForSoalList = tes;
-                var prevSoal = $('#pilih-soal').val();
-                var opts = '<option value="semua">Semua Nomor Soal</option>';
-                var list = res.soal_list || [];
-                for(var i = 0; i < list.length; i++){
-                    var item = list[i];
-                    var tag = item.belum > 0 ? ' (' + item.belum + ' belum)' : ' (Selesai)';
-                    opts += '<option value="' + item.soal_id + '">Soal #' + item.nomor + tag + ' — ' + $('<div>').text(item.cuplikan).html() + '</option>';
+        summaryXhr = $.getJSON('<?php echo site_url($url."/get_summary"); ?>', { tes: tes, grup: grup })
+            .done(function(res){
+                if(mySeq !== summarySeq) return;
+                if(!res || res.status != 1) return;
+                applyStatUI(res);
+                if(rebuildDropdowns || lastTesForFilter !== tes){
+                    var changed = (lastTesForFilter !== tes);
+                    lastTesForFilter = tes;
+                    rebuildFilterDropdowns(res, resetDropdownValues || changed);
                 }
-                $('#pilih-soal').html(opts);
-                if(prevSoal && $('#pilih-soal option[value="' + prevSoal + '"]').length > 0){
-                    $('#pilih-soal').val(prevSoal);
+            })
+            .always(function(){
+                if(mySeq === summarySeq && typeof onDone === 'function'){
+                    onDone();
                 }
-            }
-        });
+            });
     }
 
-    function refresh_table(){
-        syncActiveStatCard();
-        loadSummary(false);
-        if($.fn.DataTable.isDataTable('#table-jawaban')){
+    function initOrReloadTable(){
+        if(!isTableInitialized){
+            $('#table-jawaban').DataTable({
+                "paging": true,
+                "iDisplayLength": 25,
+                "bProcessing": true,
+                "bServerSide": true,
+                "searching": false,
+                "oLanguage": {
+                    "sProcessing": "Memuat lembar jawaban siswa...",
+                    "sEmptyTable": "Tidak ada data jawaban untuk filter yang dipilih."
+                },
+                "aoColumns": [
+                    {"bSearchable": false, "bSortable": false, "sWidth": "38px"},
+                    {"bSearchable": false, "bSortable": false, "sWidth": "200px"},
+                    {"bSearchable": false, "bSortable": false},
+                    {"bSearchable": false, "bSortable": false, "sWidth": "240px"}
+                ],
+                "sAjaxSource": "<?php echo site_url().'/'.$url; ?>/get_datatable/",
+                "autoWidth": false,
+                "aLengthMenu": [[10, 25, 50, 100, 200], [10, 25, 50, 100, 200]],
+                "fnServerParams": function ( aoData ) {
+                    aoData.push( { "name": "tes", "value": $('#pilih-tes').val()} );
+                    aoData.push( { "name": "grup", "value": $('#pilih-grup').val()} );
+                    aoData.push( { "name": "status_koreksi", "value": $('#pilih-status').val()} );
+                    aoData.push( { "name": "soal_id", "value": $('#pilih-soal').val()} );
+                    aoData.push( { "name": "urutkan", "value": $('#pilih-urutkan').val()} );
+                    aoData.push( { "name": "cari", "value": $('#pilih-cari').val()} );
+                }
+            });
+            isTableInitialized = true;
+        }else{
             $('#table-jawaban').dataTable().fnReloadAjax();
         }
     }
 
-    function muatUlangSemua(){
-        loadSummary(true);
-        if($.fn.DataTable.isDataTable('#table-jawaban')){
-            $('#table-jawaban').dataTable().fnReloadAjax();
+    function tampilkanData(){
+        var tid = $('#pilih-tes').val();
+        if(!tid){
+            notify_error('Silakan pilih Jadwal Tes Esai terlebih dahulu.');
+            return;
+        }
+        syncActiveStatCard();
+        $('#ev-empty-placeholder').hide();
+        $('#ev-content-area').show();
+
+        var $btn = $('#btn-tampilkan');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memuat...');
+
+        var needRebuild = (lastTesForFilter !== tid);
+        // Sekuensial: ambil summary dulu sampai tuntas, baru muat DataTables -> nol bentrok/memantul
+        loadSummary(needRebuild, false, function(){
+            initOrReloadTable();
+            $btn.prop('disabled', false).html('<i class="fa fa-eye"></i> Tampilkan');
+        });
+    }
+
+    function refresh_table(){
+        if($('#pilih-tes').val()){
+            tampilkanData();
         }
     }
 
@@ -680,55 +786,39 @@
             }
         });
 
+        if($.fn.select2){
+            $('#pilih-tes').select2({ width: '100%', placeholder: '-- Pilih Jadwal Tes Esai --' });
+        }
+
+        // Saat Jadwal Tes diubah: hanya perbarui dropdown Kelas & Butir Soal (tanpa auto-reload tabel)
         $('#pilih-tes').on('change', function(){
-            $('#pilih-soal').val('semua');
-            loadSummary(true);
-            if($.fn.DataTable.isDataTable('#table-jawaban')){
-                $('#table-jawaban').dataTable().fnReloadAjax();
-            }
-        });
+            var tid = $(this).val();
+            $('#pilih-grup').html('<option value="semua">Semua Kelas</option>').val('semua');
+            $('#pilih-soal').html('<option value="semua">Semua Nomor Soal</option>').val('semua');
+            lastTesForFilter = '';
+            updateHasilLink();
 
-        $('#pilih-grup, #pilih-status, #pilih-soal, #pilih-urutkan').on('change', function(){
-            refresh_table();
-        });
-
-        $('#pilih-cari').on('keyup', function(e){
-            if(searchTimer) clearTimeout(searchTimer);
-            if(e.which === 13){
-                refresh_table();
+            if(!tid){
+                $('#ev-content-area').hide();
+                $('#ev-empty-placeholder').show();
                 return;
             }
-            searchTimer = setTimeout(function(){
-                refresh_table();
-            }, 350);
+            // Muat opsi dropdown Kelas & Butir Soal milik jadwal ini saja
+            loadSummary(true, true);
         });
 
-        loadSummary(true);
-
-        $('#table-jawaban').DataTable({
-            "paging": true,
-            "iDisplayLength": 25,
-            "bProcessing": true,
-            "bServerSide": true,
-            "searching": false,
-            "aoColumns": [
-                {"bSearchable": false, "bSortable": false, "sWidth": "38px"},
-                {"bSearchable": false, "bSortable": false, "sWidth": "200px"},
-                {"bSearchable": false, "bSortable": false},
-                {"bSearchable": false, "bSortable": false, "sWidth": "240px"}
-            ],
-            "sAjaxSource": "<?php echo site_url().'/'.$url; ?>/get_datatable/",
-            "autoWidth": false,
-            "aLengthMenu": [[10, 25, 50, 100, 200], [10, 25, 50, 100, 200]],
-            "fnServerParams": function ( aoData ) {
-                aoData.push( { "name": "tes", "value": $('#pilih-tes').val()} );
-                aoData.push( { "name": "grup", "value": $('#pilih-grup').val()} );
-                aoData.push( { "name": "status_koreksi", "value": $('#pilih-status').val()} );
-                aoData.push( { "name": "soal_id", "value": $('#pilih-soal').val()} );
-                aoData.push( { "name": "urutkan", "value": $('#pilih-urutkan').val()} );
-                aoData.push( { "name": "cari", "value": $('#pilih-cari').val()} );
+        // Tekan Enter di kotak pencarian -> sama dengan klik tombol Tampilkan
+        $('#pilih-cari').on('keydown', function(e){
+            if(e.which === 13){
+                e.preventDefault();
+                tampilkanData();
             }
         });
+
+        // Jika halaman dibuka langsung dengan ?tes_id=... di URL, otomatis tampilkan sekali
+        if($('#pilih-tes').val()){
+            tampilkanData();
+        }
 
         $(document).on('keydown', function(e){
             if((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === 'p'){

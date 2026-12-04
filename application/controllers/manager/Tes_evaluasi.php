@@ -81,7 +81,7 @@ class Tes_evaluasi extends Member_Controller {
                     WHERE tu2.tesuser_tes_id = t.tes_id AND s2.soal_tipe = 2
                 )
                 GROUP BY t.tes_id, t.tes_nama, t.tes_begin_time, t.tes_score_right, t.tes_max_score
-                ORDER BY t.tes_begin_time DESC, t.tes_id DESC";
+                ORDER BY (COUNT(DISTINCT tu.tesuser_id) > 0) DESC, t.tes_begin_time DESC, t.tes_id DESC";
         return $this->db->query($sql)->result();
     }
 	
@@ -89,49 +89,53 @@ class Tes_evaluasi extends Member_Controller {
         $data['kode_menu'] = $this->kode_menu;
         $data['url'] = $this->url;
 
+        // Default kosong kecuali ada ?tes_id=... di URL
         $selected_tes_id = (int)$this->input->get('tes_id', TRUE);
         $essay_tests = $this->_get_essay_tests();
 
-        // Jika belum ada pilihan tes di URL, pilih tes pertama yang punya antrean belum dikoreksi (atau tes pertama)
-        if($selected_tes_id <= 0 && !empty($essay_tests)){
-            foreach($essay_tests as $et){
-                if((int)$et->jml_belum > 0){
-                    $selected_tes_id = (int)$et->tes_id;
-                    break;
+        $ada_peserta = array();
+        $belum_peserta = array();
+        if(!empty($essay_tests)){
+            foreach ($essay_tests as $temp) {
+                if((int)$temp->jml_peserta > 0){
+                    $ada_peserta[] = $temp;
+                }else{
+                    $belum_peserta[] = $temp;
                 }
-            }
-            if($selected_tes_id <= 0){
-                $selected_tes_id = (int)$essay_tests[0]->tes_id;
             }
         }
 
-        $select_tes = '<option value="semua"'.($selected_tes_id <= 0 ? ' selected' : '').'>-- Semua Tes Esai --</option>';
-        if(!empty($essay_tests)){
-        	foreach ($essay_tests as $temp) {
+        $select_tes = '<option value=""'.($selected_tes_id <= 0 ? ' selected="selected"' : '').'>-- Pilih Jadwal Tes Esai --</option>';
+        if(!empty($ada_peserta)){
+            $select_tes .= '<optgroup label="Sudah Ada Jawaban Siswa ('.count($ada_peserta).' Jadwal)">';
+            foreach ($ada_peserta as $temp) {
                 $sel = ($selected_tes_id === (int)$temp->tes_id) ? ' selected="selected"' : '';
                 $belum = (int)$temp->jml_belum;
                 $sudah = (int)$temp->jml_sudah;
-                $info_tag = '';
+                $peserta = (int)$temp->jml_peserta;
+                $info_tag = ' ('.$peserta.' siswa';
                 if($belum > 0){
-                    $info_tag = ' ['.$belum.' belum dikoreksi]';
+                    $info_tag .= ', '.$belum.' belum dikoreksi)';
                 }elseif($sudah > 0){
-                    $info_tag = ' [Selesai: '.$sudah.' dikoreksi]';
+                    $info_tag .= ', selesai dikoreksi)';
+                }else{
+                    $info_tag .= ')';
                 }
-        		$select_tes .= '<option value="'.(int)$temp->tes_id.'"'.$sel.'>'.html_escape($temp->tes_nama.$info_tag).'</option>';
-        	}
+                $select_tes .= '<option value="'.(int)$temp->tes_id.'"'.$sel.'>'.html_escape($temp->tes_nama.$info_tag).'</option>';
+            }
+            $select_tes .= '</optgroup>';
+        }
+        if(!empty($belum_peserta)){
+            $select_tes .= '<optgroup label="Belum Ada Peserta ('.count($belum_peserta).' Jadwal)">';
+            foreach ($belum_peserta as $temp) {
+                $sel = ($selected_tes_id === (int)$temp->tes_id) ? ' selected="selected"' : '';
+                $select_tes .= '<option value="'.(int)$temp->tes_id.'"'.$sel.'>'.html_escape($temp->tes_nama.' (0 peserta)').'</option>';
+            }
+            $select_tes .= '</optgroup>';
         }
         $data['select_tes'] = $select_tes;
         $data['selected_tes_id'] = $selected_tes_id;
-
-        // Daftar Kelas / Group
-        $query_group = $this->cbt_user_grup_model->get_group();
-        $select_group = '<option value="semua">Semua Kelas</option>';
-        if($query_group->num_rows() > 0){
-            foreach($query_group->result() as $g){
-                $select_group .= '<option value="'.(int)$g->grup_id.'">'.html_escape($g->grup_nama).'</option>';
-            }
-        }
-        $data['select_group'] = $select_group;
+        $data['select_group'] = '<option value="semua">Semua Kelas</option>';
         
         $this->template->display_admin($this->kelompok.'/tes_evaluasi_view', 'Evaluasi Jawaban Esai', $data);
     }
@@ -140,15 +144,32 @@ class Tes_evaluasi extends Member_Controller {
      * JSON ringkasan statistik progres koreksi + daftar Kelas & daftar Soal Esai untuk filter dinamis
      */
     function get_summary(){
+        if(session_status() === PHP_SESSION_ACTIVE){
+            session_write_close();
+        }
         $tes_id  = trim((string)$this->input->get('tes', TRUE));
         $grup_id = trim((string)$this->input->get('grup', TRUE));
 
-        $where = "s.soal_tipe = 2";
-        $params = array();
-        if($tes_id !== '' && $tes_id !== 'semua' && is_numeric($tes_id)){
-            $where .= " AND tu.tesuser_tes_id = ?";
-            $params[] = (int)$tes_id;
+        // Jika belum memilih jadwal tes, kembalikan ringkasan kosong
+        if($tes_id === '' || $tes_id === 'semua' || !is_numeric($tes_id) || (int)$tes_id <= 0){
+            echo json_encode(array(
+                'status' => 1,
+                'stat' => array(
+                    'total_lembar'    => 0,
+                    'belum_dikoreksi' => 0,
+                    'sudah_dikoreksi' => 0,
+                    'jawaban_kosong'  => 0,
+                    'total_siswa'     => 0
+                ),
+                'soal_list'  => array(),
+                'grup_list'  => array(),
+                'score_info' => array('min' => 0, 'max' => 20)
+            ));
+            return;
         }
+
+        $where = "s.soal_tipe = 2 AND tu.tesuser_tes_id = ?";
+        $params = array((int)$tes_id);
         if($grup_id !== '' && $grup_id !== 'semua' && is_numeric($grup_id)){
             $where .= " AND u.user_grup_id = ?";
             $params[] = (int)$grup_id;
@@ -202,6 +223,32 @@ class Tes_evaluasi extends Member_Controller {
             );
         }
 
+        // Daftar kelas/grup yang mengikuti tes yang dipilih
+        $grup_list = array();
+        $where_grup = "s.soal_tipe = 2";
+        $params_grup = array();
+        if($tes_id !== '' && $tes_id !== 'semua' && is_numeric($tes_id)){
+            $where_grup .= " AND tu.tesuser_tes_id = ?";
+            $params_grup[] = (int)$tes_id;
+        }
+        $sql_grup = "SELECT g.grup_id, g.grup_nama, COUNT(DISTINCT tu.tesuser_user_id) AS jml_siswa
+                     FROM cbt_tes_user tu
+                     JOIN cbt_user u ON u.user_id = tu.tesuser_user_id
+                     JOIN cbt_user_grup g ON g.grup_id = u.user_grup_id
+                     JOIN cbt_tes_soal ts ON ts.tessoal_tesuser_id = tu.tesuser_id
+                     JOIN cbt_soal s ON s.soal_id = ts.tessoal_soal_id
+                     WHERE $where_grup
+                     GROUP BY g.grup_id, g.grup_nama
+                     ORDER BY g.grup_nama ASC";
+        $q_grup = $this->db->query($sql_grup, $params_grup)->result();
+        foreach($q_grup as $gr){
+            $grup_list[] = array(
+                'grup_id'   => (int)$gr->grup_id,
+                'grup_nama' => (string)$gr->grup_nama,
+                'jml_siswa' => (int)$gr->jml_siswa
+            );
+        }
+
         // Info batas nilai tes jika 1 tes dipilih
         $score_info = array('min' => 0, 'max' => 20);
         if($tes_id !== '' && $tes_id !== 'semua' && is_numeric($tes_id)){
@@ -221,6 +268,7 @@ class Tes_evaluasi extends Member_Controller {
                 'total_siswa'     => (int)($stat ? $stat->total_siswa : 0)
             ),
             'soal_list'  => $soal_list,
+            'grup_list'  => $grup_list,
             'score_info' => $score_info
         ));
     }
@@ -428,6 +476,9 @@ class Tes_evaluasi extends Member_Controller {
      * Halaman pratinjau & cetak PDF jawaban esai per mapel / kelas
      */
     public function cetak(){
+		if(session_status() === PHP_SESSION_ACTIVE){
+			session_write_close();
+		}
 		$tes_id        = trim((string)$this->input->get('tes', TRUE));
 		$grup_id       = trim((string)$this->input->get('grup', TRUE));
 		$status_filter = trim((string)$this->input->get('status_koreksi', TRUE));
@@ -435,74 +486,288 @@ class Tes_evaluasi extends Member_Controller {
 			$status_filter = 'semua';
 		}
 		$soal_filter   = trim((string)$this->input->get('soal_id', TRUE));
-		$urutkan       = trim((string)$this->input->get('urutkan', TRUE));
 		$search        = trim((string)$this->input->get('cari', TRUE));
 
-		$this->_apply_evaluasi_filters($tes_id, $grup_id, $status_filter, $soal_filter, $search);
-		$this->db->select('ts.tessoal_id, ts.tessoal_jawaban_text, ts.tessoal_nilai, ts.tessoal_comment, ts.tessoal_order,
-		                   t.tes_id, t.tes_nama,
-		                   u.user_id, u.user_name, u.user_firstname,
-		                   g.grup_nama,
-		                   s.soal_id, s.soal_detail');
-		$this->_apply_evaluasi_order($urutkan);
-		$rows = $this->db->get()->result();
+		if($tes_id === '' || $tes_id === 'semua' || !is_numeric($tes_id) || (int)$tes_id <= 0){
+			$data = array(
+				'nama_tes' => '(Belum Memilih Jadwal Tes Esai)',
+				'nama_grup' => 'Semua Kelas',
+				'status_label' => 'Semua Peserta',
+				'total_terdaftar' => 0,
+				'jumlah_hadir' => 0,
+				'jumlah_tidak_hadir' => 0,
+				'jumlah_jawaban' => 0,
+				'soal_list' => array(),
+				'kelas_groups' => array()
+			);
+			$this->load->view($this->kelompok.'/tes_evaluasi_cetak_view', $data);
+			return;
+		}
+
+		$tid = (int)$tes_id;
 
 		// Nama Tes & Nama Grup untuk kop laporan
-		$nama_tes = 'Semua Tes Esai';
-		if($tes_id !== '' && $tes_id !== 'semua' && is_numeric($tes_id)){
-			$q_tes = $this->cbt_tes_model->get_by_kolom_limit('tes_id', (int)$tes_id, 1);
-			if($q_tes->num_rows() > 0){
-				$nama_tes = $q_tes->row()->tes_nama;
-			}
+		$nama_tes = 'Tes #'.$tid;
+		$q_tes = $this->cbt_tes_model->get_by_kolom_limit('tes_id', $tid, 1);
+		if($q_tes->num_rows() > 0){
+			$nama_tes = $q_tes->row()->tes_nama;
 		}
 
 		$nama_grup = 'Semua Kelas';
+		$filter_grup_id = 0;
 		if($grup_id !== '' && $grup_id !== 'semua' && is_numeric($grup_id)){
-			$q_grup = $this->cbt_user_grup_model->get_by_kolom_limit('grup_id', (int)$grup_id, 1);
+			$filter_grup_id = (int)$grup_id;
+			$q_grup = $this->cbt_user_grup_model->get_by_kolom_limit('grup_id', $filter_grup_id, 1);
 			if($q_grup->num_rows() > 0){
 				$nama_grup = $q_grup->row()->grup_nama;
 			}
 		}
 
-		$status_labels = array(
-			'belum' => 'Belum Dikoreksi',
-			'sudah' => 'Sudah Dikoreksi',
-			'semua' => 'Semua Jawaban Terisi',
-			'kosong' => 'Jawaban Kosong',
-			'semua_termasuk_kosong' => 'Semua (Termasuk Kosong)'
-		);
+		$filter_soal_id = ($soal_filter !== '' && $soal_filter !== 'semua' && is_numeric($soal_filter)) ? (int)$soal_filter : 0;
 
-		// Kelompokkan per butir soal agar teks soal tidak diulang per siswa
-		$soal_groups = array();
-		$siswa_set = array();
-		foreach($rows as $r){
-			$sid = (int)$r->soal_id;
-			$siswa_set[(int)$r->user_id] = true;
-			if(!isset($soal_groups[$sid])){
-				$soal_groups[$sid] = array(
-					'soal_id' => $sid,
-					'soal_detail' => $r->soal_detail,
-					'tes_nama' => $r->tes_nama,
-					'items' => array()
+		// 1. Ambil daftar soal esai unik pada tes ini (urut tetap soal_id ASC -> No. 1..N)
+		$soal_params = array($tid);
+		$soal_extra = '';
+		if($filter_soal_id > 0){
+			$soal_extra = ' AND s.soal_id = ?';
+			$soal_params[] = $filter_soal_id;
+		}
+		$q_soal_rows = $this->db->query(
+			"SELECT DISTINCT s.soal_id, s.soal_detail
+			 FROM cbt_tes_user tu
+			 JOIN cbt_tes_soal ts ON ts.tessoal_tesuser_id = tu.tesuser_id
+			 JOIN cbt_soal s ON s.soal_id = ts.tessoal_soal_id
+			 WHERE tu.tesuser_tes_id = ? AND s.soal_tipe = 2 $soal_extra
+			 ORDER BY s.soal_id ASC",
+			$soal_params
+		)->result();
+
+		// Fallback bila belum ada peserta mengerjakan: ambil dari topik set soal tes
+		if(empty($q_soal_rows)){
+			$q_soal_rows = $this->db->query(
+				"SELECT DISTINCT s.soal_id, s.soal_detail
+				 FROM cbt_tes_topik_set tset
+				 JOIN cbt_soal s ON s.soal_topik_id = tset.tset_topik_id
+				 WHERE tset.tset_tes_id = ? AND s.soal_tipe = 2 $soal_extra
+				 ORDER BY s.soal_id ASC",
+				$soal_params
+			)->result();
+		}
+
+		$soal_list = array();
+		$soal_no_map = array();
+		$no_s = 1;
+		foreach($q_soal_rows as $sr){
+			$sid = (int)$sr->soal_id;
+			$soal_no_map[$sid] = $no_s;
+			$soal_list[] = array(
+				'soal_id' => $sid,
+				'nomor' => $no_s,
+				'soal_detail' => $sr->soal_detail
+			);
+			$no_s++;
+		}
+
+		// 2. Ambil seluruh siswa terdaftar di kelas-kelas peserta tes (termasuk yang tidak hadir/tidak login)
+		$enrolled_where = "tg.tstgrp_tes_id = ?";
+		$enrolled_params = array($tid);
+		if($filter_grup_id > 0){
+			$enrolled_where .= " AND g.grup_id = ?";
+			$enrolled_params[] = $filter_grup_id;
+		}
+		if($search !== ''){
+			$like = $this->db->escape_like_str($search);
+			$enrolled_where .= " AND (u.user_firstname LIKE '%".$like."%' ESCAPE '!' OR u.user_name LIKE '%".$like."%' ESCAPE '!')";
+		}
+
+		$q_enrolled = $this->db->query(
+			"SELECT u.user_id, u.user_name, u.user_firstname, g.grup_id, g.grup_nama,
+			        tu.tesuser_id, tu.tesuser_creation_time
+			 FROM cbt_tesgrup tg
+			 JOIN cbt_user_grup g ON g.grup_id = tg.tstgrp_grup_id
+			 JOIN cbt_user u ON u.user_grup_id = g.grup_id
+			 LEFT JOIN cbt_tes_user tu ON tu.tesuser_user_id = u.user_id AND tu.tesuser_tes_id = tg.tstgrp_tes_id
+			 WHERE $enrolled_where
+			 ORDER BY g.grup_nama ASC, u.user_firstname ASC",
+			$enrolled_params
+		)->result();
+
+		// 3. Ambil seluruh jawaban esai siswa yang sudah login pada tes ini
+		$ans_where = "tu.tesuser_tes_id = ? AND s.soal_tipe = 2";
+		$ans_params = array($tid);
+		if($filter_grup_id > 0){
+			$ans_where .= " AND u.user_grup_id = ?";
+			$ans_params[] = $filter_grup_id;
+		}
+		if($filter_soal_id > 0){
+			$ans_where .= " AND s.soal_id = ?";
+			$ans_params[] = $filter_soal_id;
+		}
+
+		$q_answers = $this->db->query(
+			"SELECT tu.tesuser_user_id AS user_id, u.user_name, u.user_firstname, u.user_grup_id AS grup_id, g.grup_nama,
+			        s.soal_id, ts.tessoal_jawaban_text, ts.tessoal_nilai, ts.tessoal_comment
+			 FROM cbt_tes_user tu
+			 JOIN cbt_user u ON u.user_id = tu.tesuser_user_id
+			 LEFT JOIN cbt_user_grup g ON g.grup_id = u.user_grup_id
+			 JOIN cbt_tes_soal ts ON ts.tessoal_tesuser_id = tu.tesuser_id
+			 JOIN cbt_soal s ON s.soal_id = ts.tessoal_soal_id
+			 WHERE $ans_where
+			 ORDER BY s.soal_id ASC",
+			$ans_params
+		)->result();
+
+		$answers_by_user = array();
+		$extra_users = array();
+		foreach($q_answers as $ar){
+			$uid = (int)$ar->user_id;
+			$sid = (int)$ar->soal_id;
+			if(!isset($answers_by_user[$uid])){
+				$answers_by_user[$uid] = array();
+			}
+			$answers_by_user[$uid][$sid] = array(
+				'soal_id' => $sid,
+				'nomor' => isset($soal_no_map[$sid]) ? $soal_no_map[$sid] : 0,
+				'jawaban' => trim((string)$ar->tessoal_jawaban_text),
+				'nilai' => $ar->tessoal_nilai,
+				'sudah_koreksi' => ($ar->tessoal_comment !== null)
+			);
+			$extra_users[$uid] = $ar;
+		}
+
+		// Susun daftar siswa per kelas (pastikan siswa yang sudah login tapi grupnya tidak ada di cbt_tesgrup tetap ikut)
+		$seen_uid = array();
+		$kelas_groups = array();
+		$total_terdaftar = 0;
+		$jumlah_hadir = 0;
+		$jumlah_tidak_hadir = 0;
+		$jumlah_jawaban = 0;
+
+		$add_student = function($uid, $uname, $ufirst, $gid, $gnama, $hadir) use (
+			&$kelas_groups, &$answers_by_user, &$soal_list,
+			&$total_terdaftar, &$jumlah_hadir, &$jumlah_tidak_hadir, &$jumlah_jawaban
+		){
+			$gkey = $gnama ? $gnama : 'Tanpa Kelas';
+			if(!isset($kelas_groups[$gkey])){
+				$kelas_groups[$gkey] = array(
+					'grup_id' => (int)$gid,
+					'grup_nama' => $gkey,
+					'total_terdaftar' => 0,
+					'jumlah_hadir' => 0,
+					'jumlah_tidak_hadir' => 0,
+					'siswa' => array()
 				);
 			}
-			$soal_groups[$sid]['items'][] = $r;
+
+			$user_ans_map = isset($answers_by_user[$uid]) ? $answers_by_user[$uid] : array();
+			$ordered_ans = array();
+			$total_nilai = 0.0;
+			$ada_nilai = false;
+			$ada_jawaban_terisi = false;
+
+			if($hadir){
+				foreach($soal_list as $sinfo){
+					$sid = $sinfo['soal_id'];
+					if(isset($user_ans_map[$sid])){
+						$item = $user_ans_map[$sid];
+					}else{
+						$item = array(
+							'soal_id' => $sid,
+							'nomor' => $sinfo['nomor'],
+							'jawaban' => '',
+							'nilai' => 0,
+							'sudah_koreksi' => false
+						);
+					}
+					if($item['jawaban'] !== ''){
+						$ada_jawaban_terisi = true;
+						$jumlah_jawaban++;
+					}
+					if($item['sudah_koreksi']){
+						$total_nilai += (float)$item['nilai'];
+						$ada_nilai = true;
+					}
+					$ordered_ans[] = $item;
+				}
+			}
+
+			$kelas_groups[$gkey]['total_terdaftar']++;
+			$total_terdaftar++;
+			if($hadir){
+				$kelas_groups[$gkey]['jumlah_hadir']++;
+				$jumlah_hadir++;
+			}else{
+				$kelas_groups[$gkey]['jumlah_tidak_hadir']++;
+				$jumlah_tidak_hadir++;
+			}
+
+			$kelas_groups[$gkey]['siswa'][] = array(
+				'user_id' => $uid,
+				'user_name' => (string)$uname,
+				'user_firstname' => stripslashes((string)$ufirst),
+				'grup_nama' => $gkey,
+				'hadir' => $hadir,
+				'ada_jawaban_terisi' => $ada_jawaban_terisi,
+				'answers' => $ordered_ans,
+				'total_nilai' => $total_nilai,
+				'ada_nilai' => $ada_nilai
+			);
+		};
+
+		foreach($q_enrolled as $en){
+			$uid = (int)$en->user_id;
+			if(isset($seen_uid[$uid])) continue;
+			$seen_uid[$uid] = true;
+			$hadir = !empty($en->tesuser_id) || isset($answers_by_user[$uid]);
+			$add_student($uid, $en->user_name, $en->user_firstname, $en->grup_id, $en->grup_nama, $hadir);
 		}
+
+		// Tambah siswa yang sudah mengerjakan tetapi kebetulan belum tercatat di cbt_tesgrup
+		foreach($extra_users as $uid => $eu){
+			if(isset($seen_uid[$uid])) continue;
+			if($search !== '' && stripos($eu->user_firstname, $search) === false && stripos($eu->user_name, $search) === false){
+				continue;
+			}
+			$seen_uid[$uid] = true;
+			$add_student($uid, $eu->user_name, $eu->user_firstname, $eu->grup_id, $eu->grup_nama, true);
+		}
+
+		// Urutkan kelas A-Z dan siswa di dalam tiap kelas A-Z
+		ksort($kelas_groups, SORT_NATURAL | SORT_FLAG_CASE);
+		foreach($kelas_groups as &$kg){
+			usort($kg['siswa'], function($a, $b){
+				return strcasecmp($a['user_firstname'], $b['user_firstname']);
+			});
+		}
+		unset($kg);
+
+		$status_labels = array(
+			'belum' => 'Semua Peserta (Termasuk Belum Hadir)',
+			'sudah' => 'Semua Peserta (Termasuk Belum Hadir)',
+			'semua' => 'Semua Peserta (Termasuk Belum Hadir)',
+			'kosong' => 'Semua Peserta (Termasuk Belum Hadir)',
+			'semua_termasuk_kosong' => 'Semua Peserta (Termasuk Belum Hadir)'
+		);
 
 		$data = array(
 			'nama_tes' => $nama_tes,
 			'nama_grup' => $nama_grup,
-			'status_label' => isset($status_labels[$status_filter]) ? $status_labels[$status_filter] : 'Semua Jawaban',
-			'jumlah_siswa' => count($siswa_set),
-			'jumlah_jawaban' => count($rows),
-			'soal_groups' => array_values($soal_groups),
-			'show_tes_col' => ($tes_id === '' || $tes_id === 'semua')
+			'status_label' => isset($status_labels[$status_filter]) ? $status_labels[$status_filter] : 'Semua Peserta',
+			'total_terdaftar' => $total_terdaftar,
+			'jumlah_hadir' => $jumlah_hadir,
+			'jumlah_tidak_hadir' => $jumlah_tidak_hadir,
+			'jumlah_jawaban' => $jumlah_jawaban,
+			'soal_list' => $soal_list,
+			'kelas_groups' => array_values($kelas_groups)
 		);
 
 		$this->load->view($this->kelompok.'/tes_evaluasi_cetak_view', $data);
     }
 
     function get_datatable(){
+		if(session_status() === PHP_SESSION_ACTIVE){
+			session_write_close();
+		}
 		$tes_id        = trim((string)$this->input->get('tes', TRUE));
 		$grup_id       = trim((string)$this->input->get('grup', TRUE));
 		$status_filter = trim((string)$this->input->get('status_koreksi', TRUE)); // belum | sudah | semua | kosong
@@ -511,6 +776,17 @@ class Tes_evaluasi extends Member_Controller {
 		$search        = trim((string)$this->input->get('cari', TRUE));
 		if($search === '' && isset($_GET['sSearch']) && $_GET['sSearch'] !== ''){
 			$search = trim($_GET['sSearch']);
+		}
+
+		// Jika belum memilih jadwal tes, langsung kembalikan tabel kosong tanpa query berat
+		if($tes_id === '' || $tes_id === 'semua' || !is_numeric($tes_id) || (int)$tes_id <= 0){
+			echo json_encode(array(
+				"sEcho" => isset($_GET['sEcho']) ? intval($_GET['sEcho']) : 1,
+				"iTotalRecords" => 0,
+				"iTotalDisplayRecords" => 0,
+				"aaData" => array()
+			));
+			return;
 		}
 
 		$start = $this->get_start();
