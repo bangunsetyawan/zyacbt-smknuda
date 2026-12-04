@@ -1287,6 +1287,21 @@
             }
         }, 1000);
 
+        // Heartbeat: sinyal kehadiran tiap 3 detik (1 Des 2026).
+        // Kalau siswa mematikan WiFi untuk pakai paket data, 10.10.10.10
+        // tidak terjangkau -> sinyal putus -> server mencatat gap-nya.
+        var heartbeat_url = "<?php echo site_url().'/'.$url; ?>/ping";
+        var heartbeat_user = $('#tes-user-id').val();
+        setInterval(function() {
+            $.ajax({
+                url: heartbeat_url,
+                type: "POST",
+                data: { 'tes-user-id': heartbeat_user },
+                cache: false,
+                timeout: 5000
+            });
+        }, 3000);
+
         $('#btn-sebelumnya').click(function(){
             soal_navigasi(-1);
         });

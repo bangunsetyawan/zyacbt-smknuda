@@ -311,36 +311,36 @@
                     </div>
 
                     <input type="hidden" id="filter-ruang" value="">
-                    <input type="hidden" id="filter-warna" value="masalah">
+                    <input type="hidden" id="filter-warna" value="semua">
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Ringkasan 4 Kartu Warna (Tersembunyi sebelum pilih ruang; Hijau & Belum cukup angka hitungan) -->
+    <!-- Ringkasan 4 Kartu Warna (Tersembunyi sebelum pilih ruang; klik kartu = filter warna, klik lagi = kembali tampil semua) -->
     <div id="wadah-ringkasan" style="display:none;">
         <div class="pengawas-summary-grid">
-            <div class="pengawas-stat-card stat-merah" onclick="set_filter_warna('merah')" id="card-stat-merah" title="Klik untuk menampilkan siswa Paket Data / Publik saja">
+            <div class="pengawas-stat-card stat-merah" onclick="set_filter_warna('merah')" id="card-stat-merah" title="Klik untuk menampilkan siswa yang putus >30 detik atau putus 3x+">
                 <div class="pengawas-stat-num text-danger" id="jml-merah">0</div>
-                <div class="pengawas-stat-label"><i class="fa fa-warning text-danger"></i> MERAH (Paket Data)</div>
+                <div class="pengawas-stat-label"><i class="fa fa-warning text-danger"></i> MERAH (Putus &gt;30 dtk / 3x+)</div>
             </div>
-            <div class="pengawas-stat-card stat-kuning" onclick="set_filter_warna('kuning')" id="card-stat-kuning" title="Klik untuk menampilkan siswa yang pernah pindah jaringan">
+            <div class="pengawas-stat-card stat-kuning" onclick="set_filter_warna('kuning')" id="card-stat-kuning" title="Klik untuk menampilkan siswa yang putus 1-2x (tiap putus di bawah 30 detik)">
                 <div class="pengawas-stat-num text-yellow" id="jml-kuning">0</div>
-                <div class="pengawas-stat-label"><i class="fa fa-exchange text-yellow"></i> KUNING (Pindah IP)</div>
+                <div class="pengawas-stat-label"><i class="fa fa-exchange text-yellow"></i> KUNING (Putus 1-2x)</div>
             </div>
-            <div class="pengawas-stat-card stat-hijau" onclick="set_filter_warna('hijau')" id="card-stat-hijau" title="Angka siswa aman di LAN sekolah (klik bila ingin melihat daftar)">
+            <div class="pengawas-stat-card stat-hijau" onclick="set_filter_warna('hijau')" id="card-stat-hijau" title="Angka siswa aman, sinyal tidak pernah putus (klik bila ingin melihat daftar)">
                 <div class="pengawas-stat-num text-success" id="jml-hijau">0</div>
-                <div class="pengawas-stat-label"><i class="fa fa-check-circle text-success"></i> HIJAU (LAN Aman)</div>
+                <div class="pengawas-stat-label"><i class="fa fa-check-circle text-success"></i> HIJAU (Aman)</div>
             </div>
-            <div class="pengawas-stat-card stat-belum" onclick="set_filter_warna('belum')" id="card-stat-belum" title="Angka siswa yang belum login / mulai ujian di ruang ini">
+            <div class="pengawas-stat-card stat-belum" onclick="set_filter_warna('belum')" id="card-stat-belum" title="Angka siswa yang belum login di ruang ini">
                 <div class="pengawas-stat-num text-muted" id="jml-belum">0</div>
                 <div class="pengawas-stat-label"><i class="fa fa-clock-o text-muted"></i> BELUM LOGIN (<span id="jml-total">0</span> Total)</div>
             </div>
         </div>
         <div id="bar-mode-pantau" style="margin-bottom:10px; font-size:12.5px; color:#374151; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <span id="teks-mode-pantau"><i class="fa fa-eye text-danger"></i> Menampilkan <b>Kuning &amp; Merah saja</b> (fokus pelanggaran).</span>
-            <button type="button" id="btn-reset-mode" class="btn btn-xs btn-default" onclick="set_filter_warna('masalah')" style="display:none;">
-                <i class="fa fa-undo"></i> Kembali ke Merah &amp; Kuning
+            <span id="teks-mode-pantau"><i class="fa fa-eye text-success"></i> Menampilkan <b>Semua Siswa</b> (merah &amp; kuning paling atas).</span>
+            <button type="button" id="btn-reset-mode" class="btn btn-xs btn-default" onclick="set_filter_warna('semua')" style="display:none;">
+                <i class="fa fa-undo"></i> Tampilkan Semua Siswa
             </button>
         </div>
     </div>
@@ -368,6 +368,13 @@
             .replace(/'/g, '&#039;');
     }
 
+    // Format lama putus: detik kalau < 60 dtk, menit kalau >= 60 dtk (1 Des 2026).
+    function format_lama_putus(detik){
+        detik = parseInt(detik, 10) || 0;
+        if(detik < 60) return detik + ' detik';
+        return Math.floor(detik / 60) + ' mnt';
+    }
+
     function pilih_ruang(btnEl){
         var $btn = $(btnEl);
         var ruang = $btn.data('ruang') || '';
@@ -379,7 +386,8 @@
         $('#wadah-tombol-segarkan').show();
 
         retryAwalDone = false;
-        $('#filter-warna').val('masalah');
+        // (1 Des 2026, perintah Beng) Saat ruang diklik, tampilkan SEMUA siswa.
+        $('#filter-warna').val('semua');
         update_mode_banner();
         muat_data_pantau(true);
     }
@@ -387,24 +395,27 @@
     function update_mode_banner(){
         var aktif = $('#filter-warna').val();
         $('.pengawas-stat-card').removeClass('active-filter');
-        if(aktif === 'masalah'){
+        if(aktif === 'semua'){
+            $('#teks-mode-pantau').html('<i class="fa fa-eye text-success"></i> Menampilkan <b>Semua Siswa</b> (merah &amp; kuning paling atas, abu-abu paling bawah).');
+            $('#btn-reset-mode').hide();
+        }else if(aktif === 'masalah'){
             $('#teks-mode-pantau').html('<i class="fa fa-eye text-danger"></i> Menampilkan <b>Kuning &amp; Merah saja</b> (Hijau &amp; Belum Login ditampilkan sebagai angka ringkasan).');
             $('#btn-reset-mode').hide();
         }else if(aktif === 'merah'){
             $('#card-stat-merah').addClass('active-filter');
-            $('#teks-mode-pantau').html('<i class="fa fa-filter text-danger"></i> Filter aktif: <b>MERAH saja</b>.');
+            $('#teks-mode-pantau').html('<i class="fa fa-filter text-danger"></i> Filter aktif: <b>MERAH saja</b> (putus &gt;30 detik / 3x+).');
             $('#btn-reset-mode').show();
         }else if(aktif === 'kuning'){
             $('#card-stat-kuning').addClass('active-filter');
-            $('#teks-mode-pantau').html('<i class="fa fa-filter text-yellow"></i> Filter aktif: <b>KUNING saja</b>.');
+            $('#teks-mode-pantau').html('<i class="fa fa-filter text-yellow"></i> Filter aktif: <b>KUNING saja</b> (putus 1-2x).');
             $('#btn-reset-mode').show();
         }else if(aktif === 'hijau'){
             $('#card-stat-hijau').addClass('active-filter');
-            $('#teks-mode-pantau').html('<i class="fa fa-filter text-success"></i> Filter aktif: <b>HIJAU saja</b>.');
+            $('#teks-mode-pantau').html('<i class="fa fa-filter text-success"></i> Filter aktif: <b>HIJAU saja</b> (aman, tidak pernah putus).');
             $('#btn-reset-mode').show();
         }else if(aktif === 'belum'){
             $('#card-stat-belum').addClass('active-filter');
-            $('#teks-mode-pantau').html('<i class="fa fa-filter text-muted"></i> Filter aktif: <b>BELUM LOGIN / MULAI saja</b>.');
+            $('#teks-mode-pantau').html('<i class="fa fa-filter text-muted"></i> Filter aktif: <b>BELUM LOGIN saja</b>.');
             $('#btn-reset-mode').show();
         }
     }
@@ -414,15 +425,23 @@
         if(ruang === ''){
             return;
         }
+        // (1 Des 2026) Mode lintas-ruang admin: hanya Merah & Kuning. 'semua'
+        // di mode ini artinya 'masalah' (semua yang bermasalah).
+        if(ruang === 'semua_masalah' && warna === 'semua'){
+            warna = 'masalah';
+        }
         if(ruang === 'semua_masalah' && (warna === 'hijau' || warna === 'belum')){
             if(typeof notify_info === 'function'){
                 notify_info('Mode "Semua Ruang" hanya menampilkan kartu Merah & Kuning agar ringan. Ketuk Ganti Ruang untuk melihat Hijau/Belum per ruang.');
             }
             return;
         }
+        // Klik kartu filter yang sedang aktif = kembali ke tampilan default
+        // (semua siswa per ruang; 'masalah' di mode lintas-ruang).
         var cur = $('#filter-warna').val();
-        if(cur === warna && warna !== 'masalah'){
-            $('#filter-warna').val('masalah');
+        var kembali = (ruang === 'semua_masalah') ? 'masalah' : 'semua';
+        if(cur === warna && warna !== kembali){
+            $('#filter-warna').val(kembali);
         }else{
             $('#filter-warna').val(warna);
         }
@@ -502,11 +521,17 @@
                 var modeWarna = $('#filter-warna').val();
 
                 if(items.length === 0){
-                    if(modeWarna === 'masalah'){
+                    if(modeWarna === 'semua'){
+                        $('#wadah-daftar-siswa').html(
+                            '<div class="box box-solid"><div class="box-body text-center text-muted" style="padding:20px;">' +
+                            '<i class="fa fa-info-circle"></i> Tidak ada peserta di ruang ini.' +
+                            '</div></div>'
+                        );
+                    }else if(modeWarna === 'masalah'){
                         $('#wadah-daftar-siswa').html(
                             '<div class="callout callout-success" style="margin-bottom:0;">' +
-                            '<i class="fa fa-check-circle"></i> <b>Ruang Aman (0 Merah, 0 Kuning):</b> Tidak ada pelanggaran jaringan di ruang ini. ' +
-                            'Tercatat <b>' + (res.summary.hijau || 0) + ' siswa LAN aman</b> dan <b>' + (res.summary.belum || 0) + ' belum login/mulai</b>.' +
+                            '<i class="fa fa-check-circle"></i> <b>Ruang Aman (0 Merah, 0 Kuning):</b> Tidak ada siswa yang sinyalnya putus di ruang ini. ' +
+                            'Tercatat <b>' + (res.summary.hijau || 0) + ' siswa aman</b> dan <b>' + (res.summary.belum || 0) + ' belum mulai</b>.' +
                             '</div>'
                         );
                     }else{
@@ -519,61 +544,66 @@
                     return;
                 }
 
+                // Kartu siswa SIMPEL (1 Des 2026): hanya warna, tes, selesai/belum,
+                // dan waktu (durasi + jam terakhir). Tanpa IP/jalur/progres/log.
                 var html = '';
                 for(var i = 0; i < items.length; i++){
                     var it = items[i];
-                    var badgeClass = 'net-belum';
-                    var badgeIcon = 'fa-clock-o';
+                    var badgeClass = 'net-hijau';
+                    var badgeIcon = 'fa-check-circle';
                     if(it.warna === 'merah'){
                         badgeClass = 'net-merah';
                         badgeIcon = 'fa-exclamation-triangle';
                     }else if(it.warna === 'kuning'){
                         badgeClass = 'net-kuning';
                         badgeIcon = 'fa-exchange';
-                    }else if(it.warna === 'hijau'){
-                        badgeClass = 'net-hijau';
-                        badgeIcon = 'fa-check-circle';
+                    }else if(it.status_kode === 'belum'){
+                        badgeClass = 'net-belum';
+                        badgeIcon = 'fa-clock-o';
                     }
 
                     var statusBadge = '<span class="label label-default">' + esc_html(it.status_ujian) + '</span>';
                     if(it.status_kode === 'berjalan'){
                         statusBadge = '<span class="label label-warning"><i class="fa fa-clock-o"></i> ' + esc_html(it.status_ujian) + '</span>';
+                    }else if(it.status_kode === 'terputus'){
+                        statusBadge = '<span class="label label-danger"><i class="fa fa-unlink"></i> ' + esc_html(it.status_ujian) + '</span>';
                     }else if(it.status_kode === 'selesai'){
                         statusBadge = '<span class="label label-success"><i class="fa fa-check"></i> ' + esc_html(it.status_ujian) + '</span>';
                     }
+
+                    var durasiTeks = (it.durasi_menit === null || it.durasi_menit === undefined)
+                        ? '-'
+                        : it.durasi_menit + ' mnt';
+                    var jamTerakhir = esc_html(it.jam_kejadian || it.waktu_aktivitas || '-');
 
                     html += '<div class="siswa-card warna-' + esc_html(it.warna) + '">'
                         + '<div class="siswa-card-header">'
                             + '<div>'
                                 + '<div class="siswa-nama">' + (i + 1) + '. ' + esc_html(it.nama) + '</div>'
                                 + '<div class="siswa-identitas">'
-                                    + '<b>NISN/User:</b> ' + esc_html(it.username)
-                                    + ' &bull; <b>Kelas:</b> ' + esc_html(it.kelas)
-                                    + ' &bull; <b>Ruang:</b> ' + esc_html(it.ruang)
+                                    + esc_html(it.username)
+                                    + ' &bull; ' + esc_html(it.kelas)
+                                    + ' &bull; ' + esc_html(it.ruang)
                                 + '</div>'
                             + '</div>'
                             + '<div style="text-align:right;">'
                                 + '<span class="badge-net ' + badgeClass + '"><i class="fa ' + badgeIcon + '"></i> ' + esc_html(it.badge_label) + '</span>'
-                                + (it.anomali_count > 0 ? '<br><span class="badge-anomali"><i class="fa fa-exchange"></i> ' + esc_html(it.anomali_count) + 'x Pindah/Keluar Jalur</span>' : '')
+                                + (it.terputus == 1 ? '<br><span class="badge-net" style="background-color:#ea580c;"><i class="fa fa-unlink"></i> TERPUTUS sejak ' + esc_html(it.terputus_sejak || '-') + '</span>' : '')
                             + '</div>'
                         + '</div>';
 
-                    // Jam & Aksi Terakhir Besar agar mudah membedakan pelanggaran vs human error / selesai
-                    html += '<div class="siswa-waktu-highlight">'
-                        + '<div class="waktu-jam-besar"><i class="fa fa-clock-o"></i> ' + esc_html(it.jam_kejadian || it.waktu_aktivitas || '-') + ' WIB</div>'
-                        + '<div class="waktu-aksi-label">' + esc_html(it.aksi_terakhir || '-') + '</div>'
+                    html += '<div class="siswa-meta-row">'
+                            + '<div><i class="fa fa-book text-muted"></i> <b>Tes:</b> ' + esc_html(it.tes_nama) + '</div>'
                         + '</div>';
 
                     html += '<div class="siswa-meta-row">'
-                            + '<div><i class="fa fa-tasks text-muted"></i> <b>Status:</b> ' + statusBadge + ' (' + esc_html(it.progres) + ')</div>'
-                            + '<div><i class="fa fa-book text-muted"></i> <b>Tes:</b> ' + esc_html(it.tes_nama) + '</div>'
-                            + '<div><i class="fa fa-wifi text-muted"></i> <b>IP Asal:</b> <code>' + esc_html(it.ip) + '</code> (' + esc_html(it.jalur) + ')</div>'
-                            + '<div><i class="fa fa-history text-muted"></i> <b>Mulai:</b> ' + esc_html(it.waktu_mulai) + '</div>'
+                            + '<div>' + statusBadge + '</div>'
+                            + '<div><i class="fa fa-hourglass-half text-muted"></i> <b>Durasi:</b> ' + durasiTeks + '</div>'
+                            + '<div><i class="fa fa-clock-o text-muted"></i> <b>Terakhir:</b> ' + jamTerakhir + ' WIB</div>'
                         + '</div>';
 
-                    if(it.catatan_log && it.catatan_log !== ''){
-                        var prefixAnomali = (it.anomali_summary && it.anomali_summary !== '') ? ' (' + esc_html(it.anomali_summary) + ')' : '';
-                        html += '<div class="siswa-log-alert"><i class="fa fa-bell"></i> <b>Bukti Log Jaringan' + prefixAnomali + ':</b> ' + esc_html(it.catatan_log) + '</div>';
+                    if(it.putus_count > 0){
+                        html += '<div class="siswa-log-alert"><i class="fa fa-unlink"></i> Putus ' + esc_html(it.putus_count) + 'x, terlama ' + format_lama_putus(it.putus_max_detik) + '.</div>';
                     }
 
                     html += '</div>';

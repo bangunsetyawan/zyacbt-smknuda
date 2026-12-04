@@ -64,7 +64,7 @@ class Tes_dashboard extends Tes_Controller {
 			$grup_id = $query_grup->row()->grup_id;
 		}
 		$daftar_tes = array();
-		$query_daftar = $this->cbt_tesgrup_model->get_jadwal_hari_ini($grup_id);
+		$query_daftar = $this->is_proktor_group($data['group']) ? $this->cbt_tesgrup_model->get_jadwal_hari_ini_all() : $this->cbt_tesgrup_model->get_jadwal_hari_ini($grup_id);
 		if($query_daftar->num_rows()>0){
 			$now_dt = new DateTime();
 			foreach($query_daftar->result() as $temp){
@@ -235,7 +235,7 @@ class Tes_dashboard extends Tes_Controller {
         			$user_id = $user_row->user_id;
         			$user_grup_id = (int)$user_row->user_grup_id;
 
-        			if($this->cbt_tesgrup_model->count_by_tes_and_group($query_tes->tes_id, $user_grup_id)->row()->hasil == 0){
+        			if(!$this->is_proktor_group($this->access_tes->get_group()) && $this->cbt_tesgrup_model->count_by_tes_and_group($query_tes->tes_id, $user_grup_id)->row()->hasil == 0){
         				redirect('tes_dashboard');
         			}
         			if($this->is_essay_locked_by_pg($user_id, $user_grup_id, $this->access_tes->get_group(), $query_tes)){
@@ -339,7 +339,7 @@ class Tes_dashboard extends Tes_Controller {
 				$end_dt = new DateTime($query_tes->tes_end_time);
 
 				// Pastikan tes adalah untuk kelas siswa ini dan sedang dalam rentang jadwal aktif
-				if($this->cbt_tesgrup_model->count_by_tes_and_group($tes_id, $user_grup_id)->row()->hasil == 0 || $now_dt < $begin_dt || $now_dt > $end_dt){
+				if((!$this->is_proktor_group($this->access_tes->get_group()) && $this->cbt_tesgrup_model->count_by_tes_and_group($tes_id, $user_grup_id)->row()->hasil == 0) || $now_dt < $begin_dt || $now_dt > $end_dt){
 					$status['status'] = 2;
 					$status['pesan'] = '';
 					echo json_encode($status);
@@ -736,8 +736,13 @@ class Tes_dashboard extends Tes_Controller {
 		return strtolower(trim((string)preg_replace('/\s*\((pg|pilihan\s*ganda|esai|essay|uraian)\)\s*$/i', '', (string)$tes_nama)));
 	}
 
+	private function is_proktor_group($grup_nama){
+		return (strtoupper(trim((string)$grup_nama)) === 'PROKTOR');
+	}
+
 	private function is_review_group($grup_nama){
-		return (strtoupper(trim((string)$grup_nama)) === 'GURU-REVIEW');
+		$g = strtoupper(trim((string)$grup_nama));
+		return ($g === 'GURU-REVIEW' || $g === 'PROKTOR');
 	}
 
 	private function classify_tes_meta($tes_id, $tes_nama){

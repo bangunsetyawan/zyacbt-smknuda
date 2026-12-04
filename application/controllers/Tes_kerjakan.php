@@ -401,6 +401,46 @@ class Tes_kerjakan extends Tes_Controller {
     }
 
     /**
+     * Heartbeat / sinyal kehadiran halaman ujian (1 Des 2026).
+     * Dipanggil tiap 3 detik dari tes_kerjakan_view. Hanya mencatat
+     * waktu sinyal terakhir di cbt_tes_user; tidak mengubah jawaban.
+     * Kalau gap sejak sinyal sebelumnya > 10 detik, tulis TERPUTUS ke user_log.
+     */
+    function ping(){
+        $status = array('status' => 0);
+        try{
+            $tesuser_id = (int)$this->input->post('tes-user-id', TRUE);
+            if($tesuser_id <= 0 || !$this->_is_own_tesuser($tesuser_id)){
+                echo json_encode($status);
+                return;
+            }
+            $net = $this->access_tes->detect_network_info();
+            $now = date('Y-m-d H:i:s');
+            $row = $this->cbt_tes_user_model->get_by_kolom_limit('tesuser_id', $tesuser_id, 1)->row();
+            $prev_ping = ($row && !empty($row->tesuser_last_ping)) ? strtotime($row->tesuser_last_ping) : null;
+            $data_ping = array(
+                'tesuser_last_ping' => $now,
+                'tesuser_last_mode' => $net['mode']
+            );
+            $this->cbt_tes_user_model->update('tesuser_id', $tesuser_id, $data_ping);
+            if($prev_ping !== null){
+                $gap = time() - $prev_ping;
+                if($gap > 10){
+                    $this->db->insert('user_log', array(
+                        'username' => substr($this->username, 0, 100),
+                        'log' => substr('TERPUTUS '.$gap.' detik - sinyal hilang, kemungkinan pindah jaringan ['.$net['tag'].']', 0, 250)
+                    ));
+                }
+            }
+            $status['status'] = 1;
+        }catch(Exception $e){
+            // Defensive: heartbeat tidak boleh mengganggu ujian
+            $status['status'] = 0;
+        }
+        echo json_encode($status);
+    }
+
+    /**
      * Mendapatkan info tes
      * 1. nama tes
      * 2. jumlah soal yang belum dijawab
