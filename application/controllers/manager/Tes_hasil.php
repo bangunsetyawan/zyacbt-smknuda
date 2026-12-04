@@ -27,14 +27,21 @@ class Tes_hasil extends Member_Controller {
         parent::cek_akses($this->kode_menu);
 	}
 	
+    private function _format_tanggal_id($ymd){
+        if(empty($ymd)) return '-';
+        $ts = strtotime($ymd);
+        if(!$ts) return $ymd;
+        $hari = array('Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu');
+        $bulan = array(1=>'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des');
+        return $hari[date('w', $ts)].', '.date('d', $ts).' '.$bulan[(int)date('n', $ts)].' '.date('Y', $ts);
+    }
+
     public function index($page=null, $id=null){
         $data['kode_menu'] = $this->kode_menu;
         $data['url'] = $this->url;
 
         $tanggal_awal = date('Y-m-d H:i', strtotime('- 1 days'));
         $tanggal_akhir = date('Y-m-d H:i', strtotime('+ 1 days'));
-        
-        $data['rentang_waktu'] = $tanggal_awal.' - '.$tanggal_akhir;
 
         $query_group = $this->cbt_user_grup_model->get_group();
         $select = '<option value="semua">Semua Group</option>';
@@ -50,14 +57,81 @@ class Tes_hasil extends Member_Controller {
         $data['select_group'] = $select;
 
         $selected_tes_id = $this->input->get('tes_id', TRUE);
-        $query_tes = $this->cbt_tes_user_model->get_by_group();
-        $select = '<option value="semua">Semua Tes</option>';
+        $query_tes = $this->cbt_tes_user_model->get_by_group_with_date();
+        $tes_list = array();
+        $daftar_hari = array();
+        $tgl_min = null;
+        $tgl_max = null;
+        $selected_tes_tgl = null;
+
         if($query_tes->num_rows()>0){
-        	$query_tes = $query_tes->result();
-        	foreach ($query_tes as $temp) {
-        		$selected = (!empty($selected_tes_id) && $selected_tes_id == $temp->tes_id) ? ' selected="selected"' : '';
-        		$select = $select.'<option value="'.$temp->tes_id.'"'.$selected.'>'.$temp->tes_nama.'</option>';
+        	foreach ($query_tes->result() as $temp) {
+        		$tgl = !empty($temp->tgl_tes) ? $temp->tgl_tes : date('Y-m-d');
+        		$tgl_label = $this->_format_tanggal_id($tgl);
+        		$tes_list[] = array(
+        			'id' => (string)$temp->tes_id,
+        			'nama' => (string)$temp->tes_nama,
+        			'tgl' => $tgl,
+        			'tgl_label' => $tgl_label,
+        			'jml' => (int)$temp->jml_peserta
+        		);
+        		if(!isset($daftar_hari[$tgl])){
+        			$daftar_hari[$tgl] = array(
+        				'tgl' => $tgl,
+        				'label' => $tgl_label,
+        				'jml_tes' => 0,
+        				'jml_peserta' => 0
+        			);
+        		}
+        		$daftar_hari[$tgl]['jml_tes']++;
+        		$daftar_hari[$tgl]['jml_peserta'] += (int)$temp->jml_peserta;
+
+        		if($tgl_min === null || $tgl < $tgl_min) $tgl_min = $tgl;
+        		if($tgl_max === null || $tgl > $tgl_max) $tgl_max = $tgl;
+        		if(!empty($selected_tes_id) && $selected_tes_id == $temp->tes_id){
+        			$selected_tes_tgl = $tgl;
+        		}
         	}
+        }
+
+        // Default hari aktif: hari dari tes_id yang dipilih, atau hari terbaru yang ada hasil tesnya
+        $default_hari = 'semua';
+        if(!empty($selected_tes_tgl)){
+        	$default_hari = $selected_tes_tgl;
+        	$tanggal_awal = $selected_tes_tgl.' 00:00';
+        	$tanggal_akhir = $selected_tes_tgl.' 23:59';
+        }else if(!empty($tgl_max)){
+        	$default_hari = $tgl_max;
+        	$tanggal_awal = $tgl_max.' 00:00';
+        	$tanggal_akhir = $tgl_max.' 23:59';
+        }
+
+        $rentang_semua_awal = !empty($tgl_min) ? $tgl_min.' 00:00' : date('Y-m-d 00:00', strtotime('- 7 days'));
+        $rentang_semua_akhir = date('Y-m-d 23:59', strtotime('+ 1 days'));
+
+        $data['rentang_waktu'] = $tanggal_awal.' - '.$tanggal_akhir;
+        $data['rentang_semua'] = $rentang_semua_awal.' - '.$rentang_semua_akhir;
+        $data['default_hari'] = $default_hari;
+        $data['daftar_hari'] = array_values($daftar_hari);
+        $data['selected_tes_id'] = !empty($selected_tes_id) ? (string)$selected_tes_id : 'semua';
+        $data['tes_list_json'] = json_encode($tes_list);
+
+        // Build initial select_tes grouped by date
+        $select = '<option value="semua">Semua Tes</option>';
+        $grouped = array();
+        foreach ($tes_list as $item) {
+        	if($default_hari !== 'semua' && $item['tgl'] !== $default_hari){
+        		continue;
+        	}
+        	$grouped[$item['tgl_label']][] = $item;
+        }
+        foreach ($grouped as $lbl => $items) {
+        	$select .= '<optgroup label="'.htmlspecialchars($lbl, ENT_QUOTES, 'UTF-8').'">';
+        	foreach ($items as $it) {
+        		$selected = (!empty($selected_tes_id) && $selected_tes_id == $it['id']) ? ' selected="selected"' : '';
+        		$select .= '<option value="'.$it['id'].'"'.$selected.'>'.htmlspecialchars($it['nama'], ENT_QUOTES, 'UTF-8').' ('.$it['jml'].' peserta)</option>';
+        	}
+        	$select .= '</optgroup>';
         }
         $data['select_tes'] = $select;
         

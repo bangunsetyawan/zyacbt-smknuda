@@ -128,6 +128,16 @@ class Cbt_tes_user_model extends CI_Model{
                  ->group_by('tesuser_tes_id');
         return $this->db->get();
     }
+
+    function get_by_group_with_date(){
+        $this->db->select('cbt_tes.tes_id, cbt_tes.tes_nama, DATE(MIN(cbt_tes_user.tesuser_creation_time)) AS tgl_tes, COUNT(cbt_tes_user.tesuser_id) AS jml_peserta', FALSE)
+                 ->from($this->table)
+                 ->join('cbt_tes', 'cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id')
+                 ->group_by('cbt_tes_user.tesuser_tes_id')
+                 ->order_by('tgl_tes', 'DESC')
+                 ->order_by('cbt_tes.tes_nama', 'ASC');
+        return $this->db->get();
+    }
 	
 	function get_by_kolom_limit($kolom, $isi, $limit){
         $this->db->where($kolom, $isi)
@@ -220,8 +230,11 @@ class Cbt_tes_user_model extends CI_Model{
 	function get_datatable($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search){
         $t0 = $this->db->escape((string)$tanggal[0]);
         $t1 = $this->db->escape((string)$tanggal[1]);
-        $s_like = $this->db->escape_like_str((string)$search);
-        $sql = 'tesuser_creation_time>='.$t0.' AND tesuser_creation_time<='.$t1.' AND user_firstname LIKE "%'.$s_like.'%"';
+        $sql = 'tesuser_creation_time>='.$t0.' AND tesuser_creation_time<='.$t1;
+        if($search !== ''){
+            $s_like = $this->db->escape_like_str((string)$search);
+            $sql = $sql.' AND (user_firstname LIKE "%'.$s_like.'%" OR user_name LIKE "%'.$s_like.'%" OR tes_nama LIKE "%'.$s_like.'%" OR grup_nama LIKE "%'.$s_like.'%")';
+        }
 		
         if($tes_id!='semua'){
             $sql = $sql.' AND tesuser_tes_id='.(int)$tes_id;
@@ -263,8 +276,11 @@ class Cbt_tes_user_model extends CI_Model{
     function get_datatable_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search){
         $t0 = $this->db->escape((string)$tanggal[0]);
         $t1 = $this->db->escape((string)$tanggal[1]);
-        $s_like = $this->db->escape_like_str((string)$search);
-        $sql = 'tesuser_creation_time>='.$t0.' AND tesuser_creation_time<='.$t1.' AND user_firstname LIKE "%'.$s_like.'%"';
+        $sql = 'tesuser_creation_time>='.$t0.' AND tesuser_creation_time<='.$t1;
+        if($search !== ''){
+            $s_like = $this->db->escape_like_str((string)$search);
+            $sql = $sql.' AND (user_firstname LIKE "%'.$s_like.'%" OR user_name LIKE "%'.$s_like.'%" OR tes_nama LIKE "%'.$s_like.'%" OR grup_nama LIKE "%'.$s_like.'%")';
+        }
 		
         if($tes_id!='semua'){
             $sql = $sql.' AND tesuser_tes_id='.(int)$tes_id;
@@ -279,7 +295,9 @@ class Cbt_tes_user_model extends CI_Model{
 
 		$this->db->select('COUNT(*) AS hasil')
                  ->where('( '.$sql.' )')
-                 ->join('cbt_user', 'cbt_tes_user.tesuser_user_id = cbt_user.user_id', 'right')
+                 ->join('cbt_user', 'cbt_tes_user.tesuser_user_id = cbt_user.user_id')
+                 ->join('cbt_user_grup', 'cbt_user.user_grup_id = cbt_user_grup.grup_id')
+                 ->join('cbt_tes', 'cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id')
                  ->from($this->table);
         return $this->db->get();
 	}

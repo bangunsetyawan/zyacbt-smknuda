@@ -19,20 +19,40 @@
                     <div class="box-title">Filter Hasil</div>
                 </div><!-- /.box-header -->
                 <div class="box-body form-horizontal">
+                    <?php if(!empty($daftar_hari)){ ?>
+                    <div class="col-sm-12" style="margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid #f4f4f4;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="col-sm-2 col-md-1 control-label" style="text-align:left; padding-top:6px;">Hari Ujian</label>
+                            <div class="col-sm-10 col-md-11">
+                                <div id="filter-hari-group" style="display:flex; flex-wrap:wrap; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-hari-filter <?php echo ($default_hari==='semua') ? 'btn-primary active' : 'btn-default'; ?>" data-hari="semua">
+                                        <i class="fa fa-calendar"></i> Semua Hari
+                                    </button>
+                                    <?php foreach($daftar_hari as $h){ ?>
+                                    <button type="button" class="btn btn-sm btn-hari-filter <?php echo ($default_hari===$h['tgl']) ? 'btn-primary active' : 'btn-default'; ?>" data-hari="<?php echo htmlspecialchars($h['tgl'], ENT_QUOTES, 'UTF-8'); ?>">
+                                        <i class="fa fa-calendar-check-o"></i> <?php echo htmlspecialchars($h['label'], ENT_QUOTES, 'UTF-8'); ?>
+                                        <span class="badge" style="margin-left:4px; background:rgba(0,0,0,0.18);"><?php echo (int)$h['jml_tes']; ?> tes</span>
+                                    </button>
+                                    <?php } ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php } ?>
                     <div class="col-sm-6">
 						<div class="form-group">
-                            <label class="col-sm-3 control-label">Tes</label>
+                            <label class="col-sm-3 control-label">Tes / Mapel</label>
                             <div class="col-sm-9">
                                 <input type="hidden" name="check" id="check" value="0">
-                                <select name="pilih-tes" id="pilih-tes" class="form-control input-sm">
+                                <select name="pilih-tes" id="pilih-tes" class="form-control input-sm" style="width:100%;">
                                     <?php if(!empty($select_tes)){ echo $select_tes; } ?>
                                 </select>
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="col-sm-3 control-label">Group</label>
+                            <label class="col-sm-3 control-label">Group / Kelas</label>
                             <div class="col-sm-9">
-                                <select name="pilih-group" id="pilih-group" class="form-control input-sm">
+                                <select name="pilih-group" id="pilih-group" class="form-control input-sm" style="width:100%;">
                                     <?php if(!empty($select_group)){ echo $select_group; } ?>
                                 </select>
                             </div>
@@ -214,8 +234,85 @@
         window.open("<?php echo site_url().'/'.$url; ?>/export/"+tes+"/"+group+"/"+waktu+"/"+urutkan+"/"+status+"/"+keterangan, "_self");
     }
 
+    var TES_LIST_DATA = <?php echo !empty($tes_list_json) ? $tes_list_json : '[]'; ?>;
+    var RENTANG_SEMUA = "<?php echo !empty($rentang_semua) ? htmlspecialchars($rentang_semua, ENT_QUOTES, 'UTF-8') : ''; ?>";
+    var isUpdatingFilter = false;
+
+    function rebuild_tes_dropdown(hari, keepSelectedId){
+        var $sel = $('#pilih-tes');
+        var prevVal = (typeof keepSelectedId !== 'undefined' && keepSelectedId !== null) ? String(keepSelectedId) : 'semua';
+        $sel.empty();
+        $sel.append($('<option>', { value: 'semua', text: 'Semua Tes' }));
+
+        var grouped = {};
+        var groupOrder = [];
+        var foundPrev = (prevVal === 'semua');
+
+        for(var i = 0; i < TES_LIST_DATA.length; i++){
+            var item = TES_LIST_DATA[i];
+            if(hari !== 'semua' && item.tgl !== hari){
+                continue;
+            }
+            if(!grouped[item.tgl_label]){
+                grouped[item.tgl_label] = [];
+                groupOrder.push(item.tgl_label);
+            }
+            grouped[item.tgl_label].push(item);
+            if(String(item.id) === prevVal){
+                foundPrev = true;
+            }
+        }
+
+        for(var g = 0; g < groupOrder.length; g++){
+            var lbl = groupOrder[g];
+            var $og = $('<optgroup>', { label: lbl });
+            var items = grouped[lbl];
+            for(var j = 0; j < items.length; j++){
+                var it = items[j];
+                $og.append($('<option>', {
+                    value: it.id,
+                    text: it.nama + ' (' + it.jml + ' peserta)'
+                }));
+            }
+            $sel.append($og);
+        }
+
+        $sel.val(foundPrev ? prevVal : 'semua').trigger('change.select2');
+    }
+
     $(function(){
+        if($.fn.select2){
+            $('#pilih-tes').select2({ width: '100%', placeholder: 'Pilih atau ketik nama mapel...' });
+            $('#pilih-group').select2({ width: '100%', placeholder: 'Pilih atau ketik nama kelas...' });
+        }
+
         $('#pilih-rentang-waktu').daterangepicker({timePicker: true, timePickerIncrement: 10, format: 'YYYY-MM-DD H:mm'});
+
+        $('#pilih-rentang-waktu').on('apply.daterangepicker', function(){
+            $('.btn-hari-filter').removeClass('btn-primary active').addClass('btn-default');
+            $('#check').val('0');
+            refresh_table();
+        });
+
+        $('.btn-hari-filter').click(function(){
+            var hari = $(this).data('hari');
+            $('.btn-hari-filter').removeClass('btn-primary active').addClass('btn-default');
+            $(this).removeClass('btn-default').addClass('btn-primary active');
+
+            isUpdatingFilter = true;
+            if(hari === 'semua'){
+                if(RENTANG_SEMUA){
+                    $('#pilih-rentang-waktu').val(RENTANG_SEMUA);
+                }
+            }else{
+                $('#pilih-rentang-waktu').val(hari + ' 00:00 - ' + hari + ' 23:59');
+            }
+            rebuild_tes_dropdown(hari, 'semua');
+            isUpdatingFilter = false;
+
+            $('#check').val('0');
+            refresh_table();
+        });
 
 		$("#pilih-status").change(function(){
             if($('#pilih-status').val()=='mengerjakan'){
@@ -223,13 +320,30 @@
 			}else{
 				$('#info-waktu').html('Rentang waktu Tes dilaksanakan sesuai di Daftar Tes');
 			}
+            if(!isUpdatingFilter){
+                $('#check').val('0');
+                refresh_table();
+            }
+        });
+
+        $('#pilih-tes, #pilih-group, #pilih-urutkan').change(function(){
+            if(!isUpdatingFilter){
+                $('#check').val('0');
+                refresh_table();
+            }
+        });
+
+        $('#pilih-keterangan').keypress(function(e){
+            if(e.which == 13){
+                e.preventDefault();
+                $('#check').val('0');
+                refresh_table();
+            }
         });
 		
         $('#btn-pilih').click(function(){
-            $("#modal-proses").modal('show');
             $('#check').val('0');
             refresh_table();
-            $("#modal-proses").modal('hide');
         });
 
         function count_checked_peserta(){
@@ -355,9 +469,13 @@
         $('#table-hasil').DataTable({
                   "paging": true,
                   "iDisplayLength":50,
-                  "bProcessing": false,
+                  "bProcessing": true,
                   "bServerSide": true, 
                   "searching": true,
+                  "oLanguage": {
+                      "sProcessing": "Memuat data hasil tes...",
+                      "sSearch": "Cari (Siswa / Mapel / Kelas):"
+                  },
                   "aoColumns": [
     					{"bSearchable": false, "bSortable": false, "sWidth":"20px"},
     					{"bSearchable": false, "bSortable": false},
