@@ -130,7 +130,14 @@ class Cbt_tes_user_model extends CI_Model{
     }
 
     function get_by_group_with_date(){
-        $this->db->select('cbt_tes.tes_id, cbt_tes.tes_nama, DATE(MIN(cbt_tes_user.tesuser_creation_time)) AS tgl_tes, COUNT(cbt_tes_user.tesuser_id) AS jml_peserta', FALSE)
+        $now_sql = $this->db->escape(date('Y-m-d H:i:s'));
+        $this->db->select(
+            'cbt_tes.tes_id, cbt_tes.tes_nama, '
+            . 'DATE(MIN(cbt_tes_user.tesuser_creation_time)) AS tgl_tes, '
+            . 'COUNT(cbt_tes_user.tesuser_id) AS jml_peserta, '
+            . 'SUM(CASE WHEN cbt_tes_user.tesuser_status = 1 AND DATE_ADD(cbt_tes_user.tesuser_creation_time, INTERVAL cbt_tes.tes_duration_time MINUTE) >= '.$now_sql.' THEN 1 ELSE 0 END) AS jml_berjalan',
+            FALSE
+        )
                  ->from($this->table)
                  ->join('cbt_tes', 'cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id')
                  ->group_by('cbt_tes_user.tesuser_tes_id')
@@ -223,11 +230,108 @@ class Cbt_tes_user_model extends CI_Model{
         return $this->db->get();
     }
 	
+    private function _status_berjalan_sql($now_sql){
+        return '(cbt_tes_user.tesuser_status = 1 AND DATE_ADD(cbt_tes_user.tesuser_creation_time, INTERVAL cbt_tes.tes_duration_time MINUTE) >= '.$now_sql.')';
+    }
+
+    function get_hasil_summary($tes_id, $grup_id, $tanggal, $keterangan){
+        $now_sql = $this->db->escape(date('Y-m-d H:i:s'));
+        $t0 = $this->db->escape((string)$tanggal[0]);
+        $t1 = $this->db->escape((string)$tanggal[1]);
+        $berjalan_expr = $this->_status_berjalan_sql($now_sql);
+
+        $where = 'cbt_tes_user.tesuser_creation_time >= '.$t0.' AND cbt_tes_user.tesuser_creation_time <= '.$t1;
+        if($tes_id !== 'semua' && is_numeric($tes_id)){
+            $where .= ' AND cbt_tes_user.tesuser_tes_id = '.(int)$tes_id;
+        }
+        if($grup_id !== 'semua' && is_numeric($grup_id)){
+            $where .= ' AND cbt_user.user_grup_id = '.(int)$grup_id;
+        }
+        if(!empty($keterangan)){
+            $where .= ' AND cbt_user.user_detail LIKE "%'.$this->db->escape_like_str((string)$keterangan).'%"';
+        }
+
+        $row = $this->db->query(
+            "SELECT COUNT(*) AS total_mengerjakan,
+                    COALESCE(SUM(CASE WHEN $berjalan_expr THEN 1 ELSE 0 END), 0) AS jml_berjalan,
+                    COALESCE(SUM(CASE WHEN NOT $berjalan_expr THEN 1 ELSE 0 END), 0) AS jml_selesai
+             FROM cbt_tes_user
+             JOIN cbt_user ON cbt_tes_user.tesuser_user_id = cbt_user.user_id
+             JOIN cbt_tes ON cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id
+             WHERE $where"
+        )->row();
+
+        // Hitung peserta belum memulai
+        $where_bm = 'cbt_tes_user.tesuser_id IS NULL';
+        if($tes_id !== 'semua' && is_numeric($tes_id)){
+            $where_bm .= ' AND cbt_tes.tes_id = '.(int)$tes_id;
+        }else{
+            $where_bm .= ' AND cbt_tes.tes_begin_time >= '.$t0.' AND cbt_tes.tes_begin_time <= '.$t1;
+        }
+        if($grup_id !== 'semua' && is_numeric($grup_id)){
+            $where_bm .= ' AND cbt_user.user_grup_id = '.(int)$grup_id;
+        }
+        if(!empty($keterangan)){
+            $where_bm .= ' AND cbt_user.user_detail LIKE "%'.$this->db->escape_like_str((string)$keterangan).'%"';
+        }
+        $bm_row = $this->db->query(
+            "SELECT COUNT(*) AS jml_belum_mulai
+             FROM cbt_user
+             JOIN cbt_user_grup ON cbt_user.user_grup_id = cbt_user_grup.grup_id
+             JOIN cbt_tesgrup ON cbt_tesgrup.tstgrp_grup_id = cbt_user_grup.grup_id
+             JOIN cbt_tes ON cbt_tesgrup.tstgrp_tes_id = cbt_tes.tes_id
+             LEFT JOIN cbt_tes_user ON cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id AND cbt_tes_user.tesuser_user_id = cbt_user.user_id
+             WHERE $where_bm"
+        )->row();
+
+        // Daftar kelas relevan untuk tes yang dipilih
+        $grup_list = array();
+        if($tes_id !== 'semua' && is_numeric($tes_id)){
+            $q_g = $this->db->query(
+                "SELECT g.grup_id, g.grup_nama, COUNT(DISTINCT u.user_id) AS jml_siswa
+                 FROM cbt_tesgrup tg
+                 JOIN cbt_user_grup g ON g.grup_id = tg.tstgrp_grup_id
+                 LEFT JOIN cbt_user u ON u.user_grup_id = g.grup_id
+                 WHERE tg.tstgrp_tes_id = ?
+                 GROUP BY g.grup_id, g.grup_nama
+                 ORDER BY g.grup_nama ASC",
+                array((int)$tes_id)
+            )->result();
+        }else{
+            $q_g = $this->db->query(
+                "SELECT g.grup_id, g.grup_nama, COUNT(DISTINCT cbt_tes_user.tesuser_user_id) AS jml_siswa
+                 FROM cbt_tes_user
+                 JOIN cbt_user u ON cbt_tes_user.tesuser_user_id = u.user_id
+                 JOIN cbt_user_grup g ON u.user_grup_id = g.grup_id
+                 WHERE cbt_tes_user.tesuser_creation_time >= $t0 AND cbt_tes_user.tesuser_creation_time <= $t1
+                 GROUP BY g.grup_id, g.grup_nama
+                 ORDER BY g.grup_nama ASC"
+            )->result();
+        }
+        foreach($q_g as $gr){
+            $grup_list[] = array(
+                'grup_id' => (int)$gr->grup_id,
+                'grup_nama' => (string)$gr->grup_nama,
+                'jml_siswa' => (int)$gr->jml_siswa
+            );
+        }
+
+        return array(
+            'mengerjakan' => $row ? (int)$row->total_mengerjakan : 0,
+            'berjalan'    => $row ? (int)$row->jml_berjalan : 0,
+            'selesai'     => $row ? (int)$row->jml_selesai : 0,
+            'belum_mulai' => $bm_row ? (int)$bm_row->jml_belum_mulai : 0,
+            'grup_list'   => $grup_list
+        );
+    }
+
 	/**
 	* datatable untuk hasil tes yang sudah mengerjakan
 	*
 	*/
-	function get_datatable($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search){
+	function get_datatable($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search, $status_detail='semua', $col_order=null){
+        $now_sql = $this->db->escape(date('Y-m-d H:i:s'));
+        $berjalan_expr = $this->_status_berjalan_sql($now_sql);
         $t0 = $this->db->escape((string)$tanggal[0]);
         $t1 = $this->db->escape((string)$tanggal[1]);
         $sql = 'tesuser_creation_time>='.$t0.' AND tesuser_creation_time<='.$t1;
@@ -242,17 +346,32 @@ class Cbt_tes_user_model extends CI_Model{
         if($grup_id!='semua'){
             $sql = $sql.' AND user_grup_id='.(int)$grup_id;
         }
-        $order = '';
-        if($urutkan=='tertinggi'){
-            $order = 'nilai DESC';
+        if($status_detail === 'berjalan'){
+            $sql = $sql.' AND '.$berjalan_expr;
+        }else if($status_detail === 'selesai'){
+            $sql = $sql.' AND NOT '.$berjalan_expr;
+        }
+
+        $status_rank_expr = '(CASE WHEN '.$berjalan_expr.' THEN 1 WHEN cbt_tes_user.tesuser_status = 1 THEN 2 ELSE 3 END)';
+
+        if(!empty($col_order)){
+            $order = str_replace('__STATUS_RANK__', $status_rank_expr, $col_order);
+        }else if($urutkan=='status_belum'){
+            $order = $status_rank_expr.' ASC, tesuser_creation_time DESC';
+        }else if($urutkan=='status_selesai'){
+            $order = $status_rank_expr.' DESC, tesuser_creation_time DESC';
+        }else if($urutkan=='tertinggi'){
+            $order = 'nilai DESC, user_firstname ASC';
         }else if($urutkan=='terendah'){
-            $order = 'nilai ASC';
+            $order = 'nilai ASC, user_firstname ASC';
         }else if($urutkan=='nama'){
             $order = 'user_firstname ASC';
+        }else if($urutkan=='kelas'){
+            $order = 'grup_nama ASC, user_firstname ASC';
         }else if($urutkan=='waktu'){
             $order = 'tesuser_creation_time DESC';
         }else{
-            $order = 'tesuser_tes_id ASC';
+            $order = 'tesuser_tes_id ASC, grup_nama ASC, user_firstname ASC';
         }
 		
 		if(!empty($keterangan)){
@@ -265,15 +384,17 @@ class Cbt_tes_user_model extends CI_Model{
                  ->join('cbt_user', 'cbt_tes_user.tesuser_user_id = cbt_user.user_id')
                  ->join('cbt_user_grup', 'cbt_user.user_grup_id = cbt_user_grup.grup_id')
                  ->join('cbt_tes', 'cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id')
-                 ->join('cbt_tes_soal', 'cbt_tes_soal.tessoal_tesuser_id = cbt_tes_user.tesuser_id')
-                 ->join('cbt_soal', 'cbt_soal.soal_id = cbt_tes_soal.tessoal_soal_id')
+                 ->join('cbt_tes_soal', 'cbt_tes_soal.tessoal_tesuser_id = cbt_tes_user.tesuser_id', 'left')
+                 ->join('cbt_soal', 'cbt_soal.soal_id = cbt_tes_soal.tessoal_soal_id', 'left')
                  ->group_by('cbt_tes_user.tesuser_id')
-				 ->order_by($order)
+				 ->order_by($order, '', FALSE)
                  ->limit((int)$rows, (int)$start);
         return $this->db->get();
 	}
     
-    function get_datatable_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search){
+    function get_datatable_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search, $status_detail='semua'){
+        $now_sql = $this->db->escape(date('Y-m-d H:i:s'));
+        $berjalan_expr = $this->_status_berjalan_sql($now_sql);
         $t0 = $this->db->escape((string)$tanggal[0]);
         $t1 = $this->db->escape((string)$tanggal[1]);
         $sql = 'tesuser_creation_time>='.$t0.' AND tesuser_creation_time<='.$t1;
@@ -287,6 +408,11 @@ class Cbt_tes_user_model extends CI_Model{
         }
         if($grup_id!='semua'){
             $sql = $sql.' AND user_grup_id='.(int)$grup_id;
+        }
+        if($status_detail === 'berjalan'){
+            $sql = $sql.' AND '.$berjalan_expr;
+        }else if($status_detail === 'selesai'){
+            $sql = $sql.' AND NOT '.$berjalan_expr;
         }
 		
 		if(!empty($keterangan)){

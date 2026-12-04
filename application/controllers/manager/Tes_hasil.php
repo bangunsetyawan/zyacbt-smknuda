@@ -68,23 +68,27 @@ class Tes_hasil extends Member_Controller {
         	foreach ($query_tes->result() as $temp) {
         		$tgl = !empty($temp->tgl_tes) ? $temp->tgl_tes : date('Y-m-d');
         		$tgl_label = $this->_format_tanggal_id($tgl);
+        		$berjalan = isset($temp->jml_berjalan) ? (int)$temp->jml_berjalan : 0;
         		$tes_list[] = array(
         			'id' => (string)$temp->tes_id,
         			'nama' => (string)$temp->tes_nama,
         			'tgl' => $tgl,
         			'tgl_label' => $tgl_label,
-        			'jml' => (int)$temp->jml_peserta
+        			'jml' => (int)$temp->jml_peserta,
+        			'berjalan' => $berjalan
         		);
         		if(!isset($daftar_hari[$tgl])){
         			$daftar_hari[$tgl] = array(
         				'tgl' => $tgl,
         				'label' => $tgl_label,
         				'jml_tes' => 0,
-        				'jml_peserta' => 0
+        				'jml_peserta' => 0,
+        				'jml_berjalan' => 0
         			);
         		}
         		$daftar_hari[$tgl]['jml_tes']++;
         		$daftar_hari[$tgl]['jml_peserta'] += (int)$temp->jml_peserta;
+        		$daftar_hari[$tgl]['jml_berjalan'] += $berjalan;
 
         		if($tgl_min === null || $tgl < $tgl_min) $tgl_min = $tgl;
         		if($tgl_max === null || $tgl > $tgl_max) $tgl_max = $tgl;
@@ -113,11 +117,12 @@ class Tes_hasil extends Member_Controller {
         $data['rentang_semua'] = $rentang_semua_awal.' - '.$rentang_semua_akhir;
         $data['default_hari'] = $default_hari;
         $data['daftar_hari'] = array_values($daftar_hari);
-        $data['selected_tes_id'] = !empty($selected_tes_id) ? (string)$selected_tes_id : 'semua';
+        $data['selected_tes_id'] = !empty($selected_tes_id) ? (string)$selected_tes_id : '';
         $data['tes_list_json'] = json_encode($tes_list);
 
-        // Build initial select_tes grouped by date
-        $select = '<option value="semua">Semua Tes</option>';
+        // Build initial select_tes grouped by date (default kosong agar bisa pantau satu per satu tes, tapi opsi Semua Tes tetap tersedia)
+        $select = '<option value=""'.(empty($selected_tes_id) ? ' selected="selected"' : '').'>-- Pilih Tes / Mapel --</option>';
+        $select .= '<option value="semua">Semua Tes (Hari Dipilih)</option>';
         $grouped = array();
         foreach ($tes_list as $item) {
         	if($default_hari !== 'semua' && $item['tgl'] !== $default_hari){
@@ -129,7 +134,8 @@ class Tes_hasil extends Member_Controller {
         	$select .= '<optgroup label="'.htmlspecialchars($lbl, ENT_QUOTES, 'UTF-8').'">';
         	foreach ($items as $it) {
         		$selected = (!empty($selected_tes_id) && $selected_tes_id == $it['id']) ? ' selected="selected"' : '';
-        		$select .= '<option value="'.$it['id'].'"'.$selected.'>'.htmlspecialchars($it['nama'], ENT_QUOTES, 'UTF-8').' ('.$it['jml'].' peserta)</option>';
+        		$tag_jln = ($it['berjalan'] > 0) ? ' • '.$it['berjalan'].' berjalan' : '';
+        		$select .= '<option value="'.$it['id'].'"'.$selected.'>'.htmlspecialchars($it['nama'], ENT_QUOTES, 'UTF-8').' ('.$it['jml'].' peserta'.$tag_jln.')</option>';
         	}
         	$select .= '</optgroup>';
         }
@@ -202,7 +208,37 @@ class Tes_hasil extends Member_Controller {
         echo json_encode($status);
     }
 
+    function get_summary(){
+        if(session_status() === PHP_SESSION_ACTIVE){
+            session_write_close();
+        }
+        $tes_id = trim((string)$this->input->get('tes', TRUE));
+        $grup_id = trim((string)$this->input->get('group', TRUE));
+        $waktu = trim((string)$this->input->get('waktu', TRUE));
+        $keterangan = trim((string)$this->input->get('keterangan', TRUE));
+        $tanggal = explode(" - ", $waktu);
+
+        if($tes_id === '' || count($tanggal) < 2){
+            echo json_encode(array(
+                'status' => 1,
+                'mengerjakan' => 0,
+                'berjalan' => 0,
+                'selesai' => 0,
+                'belum_mulai' => 0,
+                'grup_list' => array()
+            ));
+            return;
+        }
+
+        $sum = $this->cbt_tes_user_model->get_hasil_summary($tes_id, $grup_id, $tanggal, $keterangan);
+        $sum['status'] = 1;
+        echo json_encode($sum);
+    }
+
     function export($tes_id=null, $grup_id=null, $waktu=null, $urutkan=null, $status=null, $keterangan=null){
+        if(session_status() === PHP_SESSION_ACTIVE){
+            session_write_close();
+        }
         if(!empty($tes_id) AND !empty($grup_id) AND !empty($waktu) AND !empty($urutkan) AND !empty($status)){
             $this->load->library('excel');
             $waktu =  urldecode($waktu);
@@ -211,7 +247,7 @@ class Tes_hasil extends Member_Controller {
 				$keterangan =  urldecode($keterangan);
 			}
 
-			if($status=='mengerjakan'){
+			if($status=='mengerjakan' || $status=='berjalan' || $status=='selesai'){
 				$query = $this->cbt_tes_user_model->get_by_tes_group_urut_tanggal($tes_id, $grup_id, $urutkan, $tanggal, $keterangan);
 			}else{
 				$query = $this->cbt_user_model->get_by_tes_group_urut_tanggal($tes_id, $grup_id, $urutkan, $tanggal, $keterangan);
@@ -252,14 +288,28 @@ class Tes_hasil extends Member_Controller {
     }
     
     function get_datatable(){
+		if(session_status() === PHP_SESSION_ACTIVE){
+			session_write_close();
+		}
 		// variable initialization
-		$tes_id = $this->input->get('tes');
-		$grup_id = $this->input->get('group');
-		$urutkan = $this->input->get('urutkan');
-		$waktu = $this->input->get('waktu');
-		$keterangan = $this->input->get('keterangan');
-		$status = $this->input->get('status');
+		$tes_id = trim((string)$this->input->get('tes', TRUE));
+		$grup_id = trim((string)$this->input->get('group', TRUE));
+		$urutkan = trim((string)$this->input->get('urutkan', TRUE));
+		$waktu = trim((string)$this->input->get('waktu', TRUE));
+		$keterangan = trim((string)$this->input->get('keterangan', TRUE));
+		$status = trim((string)$this->input->get('status', TRUE));
+		$use_col_sort = intval($this->input->get('use_col_sort', TRUE));
 		$tanggal = explode(" - ", $waktu);
+
+		if($tes_id === '' || count($tanggal) < 2){
+			echo json_encode(array(
+				"sEcho" => isset($_GET['sEcho']) ? intval($_GET['sEcho']) : 1,
+				"iTotalRecords" => 0,
+				"iTotalDisplayRecords" => 0,
+				"aaData" => array()
+			));
+			return;
+		}
 
 		$search = "";
 		$start = 0;
@@ -274,12 +324,42 @@ class Tes_hasil extends Member_Controller {
 		$start = $this->get_start();
 		$rows = $this->get_rows();
 
+		// Sorting dinamis ketika user klik header kolom tabel
+		$col_order = null;
+		if($use_col_sort === 1 && isset($_GET['iSortCol_0'])){
+			$col_idx = intval($_GET['iSortCol_0']);
+			$dir = $this->get_sort_dir(); // ASC / DESC
+			if($status === 'tidak'){
+				$col_map = array(
+					1 => 'tes_begin_time '.$dir,
+					2 => 'tes_duration_time '.$dir,
+					3 => 'tes_nama '.$dir,
+					4 => 'grup_nama '.$dir.', user_firstname ASC',
+					5 => 'user_firstname '.$dir
+				);
+			}else{
+				$col_map = array(
+					1 => 'tesuser_creation_time '.$dir,
+					2 => 'tes_duration_time '.$dir,
+					3 => 'tes_nama '.$dir.', user_firstname ASC',
+					4 => 'grup_nama '.$dir.', user_firstname ASC',
+					5 => 'user_firstname '.$dir,
+					6 => 'nilai '.$dir.', user_firstname ASC',
+					7 => '__STATUS_RANK__ '.$dir.', tesuser_creation_time DESC'
+				);
+			}
+			if(isset($col_map[$col_idx])){
+				$col_order = $col_map[$col_idx];
+			}
+		}
+
 		// run query to get user listing
-		if($status=='mengerjakan'){
-			$query = $this->cbt_tes_user_model->get_datatable($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search);
-			$iTotal= $this->cbt_tes_user_model->get_datatable_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search)->row()->hasil;
+		if($status=='mengerjakan' || $status=='berjalan' || $status=='selesai'){
+			$status_detail = ($status === 'berjalan' || $status === 'selesai') ? $status : 'semua';
+			$query = $this->cbt_tes_user_model->get_datatable($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search, $status_detail, $col_order);
+			$iTotal= $this->cbt_tes_user_model->get_datatable_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search, $status_detail)->row()->hasil;
 		}else{
-			$query = $this->cbt_user_model->get_datatable_hasiltes($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search);
+			$query = $this->cbt_user_model->get_datatable_hasiltes($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search, $col_order);
 			$iTotal= $this->cbt_user_model->get_datatable_hasiltes_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search)->row()->hasil;
 		}
 		

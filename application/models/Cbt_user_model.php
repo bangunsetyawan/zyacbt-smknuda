@@ -155,25 +155,32 @@ class Cbt_user_model extends CI_Model{
 	* datatable untuk hasil tes yang belum mengerjakan
 	*
 	*/
-	function get_datatable_hasiltes($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search){
+	function get_datatable_hasiltes($start, $rows, $tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search, $col_order=null){
         $t0 = $this->db->escape((string)$tanggal[0]);
         $t1 = $this->db->escape((string)$tanggal[1]);
-        $s_like = $this->db->escape_like_str((string)$search);
-        $sql = 'tes_begin_time>='.$t0.' AND tes_end_time<='.$t1.' AND tesuser_id IS NULL AND user_firstname LIKE "%'.$s_like.'%"';
-		
+        $sql = 'tesuser_id IS NULL';
         if($tes_id!='semua'){
             $sql = $sql.' AND tes_id='.(int)$tes_id;
+        }else{
+            $sql = $sql.' AND tes_begin_time>='.$t0.' AND tes_begin_time<='.$t1;
+        }
+        if($search !== ''){
+            $s_like = $this->db->escape_like_str((string)$search);
+            $sql = $sql.' AND (user_firstname LIKE "%'.$s_like.'%" OR user_name LIKE "%'.$s_like.'%" OR tes_nama LIKE "%'.$s_like.'%" OR grup_nama LIKE "%'.$s_like.'%")';
         }
         if($grup_id!='semua'){
             $sql = $sql.' AND user_grup_id='.(int)$grup_id;
         }
-        $order = '';
-        if($urutkan=='nama'){
+        if(!empty($col_order)){
+            $order = $col_order;
+        }else if($urutkan=='nama'){
             $order = 'user_firstname ASC';
+        }else if($urutkan=='kelas'){
+            $order = 'grup_nama ASC, user_firstname ASC';
         }else if($urutkan=='waktu'){
             $order = 'tes_begin_time DESC';
         }else{
-            $order = 'tes_id ASC';
+            $order = 'tes_id ASC, grup_nama ASC, user_firstname ASC';
         }
 		
 		if(!empty($keterangan)){
@@ -187,7 +194,7 @@ class Cbt_user_model extends CI_Model{
 				 ->join('cbt_tesgrup', 'cbt_tesgrup.tstgrp_grup_id = cbt_user_grup.grup_id')
                  ->join('cbt_tes', 'cbt_tesgrup.tstgrp_tes_id = cbt_tes.tes_id')
 				 ->join('cbt_tes_user', '(cbt_tes_user.tesuser_tes_id = cbt_tes.tes_id) AND (cbt_tes_user.tesuser_user_id = cbt_user.user_id)', 'left')
-				 ->order_by($order)
+				 ->order_by($order, '', FALSE)
                  ->limit((int)$rows, (int)$start);
         return $this->db->get();
 	}
@@ -195,11 +202,15 @@ class Cbt_user_model extends CI_Model{
     function get_datatable_hasiltes_count($tes_id, $grup_id, $urutkan, $tanggal, $keterangan, $search){
         $t0 = $this->db->escape((string)$tanggal[0]);
         $t1 = $this->db->escape((string)$tanggal[1]);
-        $s_like = $this->db->escape_like_str((string)$search);
-        $sql = '(tes_begin_time>='.$t0.' AND tes_end_time<='.$t1.') AND tesuser_id IS NULL AND user_firstname LIKE "%'.$s_like.'%"';
-		
+        $sql = 'tesuser_id IS NULL';
         if($tes_id!='semua'){
             $sql = $sql.' AND tes_id='.(int)$tes_id;
+        }else{
+            $sql = $sql.' AND tes_begin_time>='.$t0.' AND tes_begin_time<='.$t1;
+        }
+        if($search !== ''){
+            $s_like = $this->db->escape_like_str((string)$search);
+            $sql = $sql.' AND (user_firstname LIKE "%'.$s_like.'%" OR user_name LIKE "%'.$s_like.'%" OR tes_nama LIKE "%'.$s_like.'%" OR grup_nama LIKE "%'.$s_like.'%")';
         }
         if($grup_id!='semua'){
             $sql = $sql.' AND user_grup_id='.(int)$grup_id;
